@@ -13,7 +13,8 @@ const VARIANT_INFO: Record<Variant, { suit: string; line: string; rules: string[
     line: '3 kişi · gömülü 4 kart',
     rules: [
       'Herkese 16 kart, ortaya 4 kart gömü.',
-      'İhale en az 5. İhaleyi alan gömüyü alır, 4 kart gömer, kozu söyler.',
+      'İhale 8 ile başlar. Herkes pas geçerse ihale zoruncuya (dağıtıcı) 7 ile kalır.',
+      'İhaleyi alan gömüyü alır, 4 kart gömer, kozu söyler. Koz açılmadan kozla başlanmaz.',
       'İhaleyi tutturan aldığı el kadar, batan ihale kadar eksi yazar.',
     ],
   },
@@ -22,8 +23,9 @@ const VARIANT_INFO: Record<Variant, { suit: string; line: string; rules: string[
     line: '4 kişi · koz hep maça',
     rules: [
       'Herkese 13 kart, koz her zaman maça.',
-      'Herkes kaç el alacağını söyler.',
-      'Sözünü tutan söz × 10 (+ fazla el başına 1), tutamayan söz × 10 eksi yazar.',
+      'Herkes kaç el alacağını söyler, zoruncu (dağıtıcı) en az 4 demek zorunda.',
+      'Maça açılmadan maçayla başlanmaz.',
+      'Sözünü tam tutturan söz × 10 yazar. Bir fazla ya da eksik alan batar, söz × 10 eksi yazar.',
     ],
   },
   esli: {
@@ -31,7 +33,8 @@ const VARIANT_INFO: Record<Variant, { suit: string; line: string; rules: string[
     line: '4 kişi · karşılıklı eşler',
     rules: [
       'Karşılıklı oturanlar eş. Herkese 13 kart.',
-      'İhale en az 7. İhaleyi alan kozu söyler.',
+      'İhale 8 ile başlar. Herkes pas geçerse ihale zoruncuya (dağıtıcı) 7 ile kalır.',
+      'İhaleyi alan kozu söyler. Eşlide koz açılmadan da kozla başlanabilir.',
       'Takımın elleri birlikte sayılır.',
     ],
   },

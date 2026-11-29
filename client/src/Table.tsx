@@ -82,9 +82,9 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
   const trick = g.currentTrick && g.currentTrick.plays.length > 0 ? g.currentTrick : null;
   const shownTrick = trick ?? g.lastTrick;
 
-  const minBid = cfg.auction ? Math.max(cfg.minBid, (g.highBid ?? cfg.minBid - 1) + 1) : cfg.minBid;
+  const range = g.bidRange;
   const bidOptions: number[] = [];
-  for (let b = minBid; b <= cfg.maxBid; b++) bidOptions.push(b);
+  if (range) for (let b = range.min; b <= range.max; b++) bidOptions.push(b);
 
   const phaseText = () => {
     if (view.finished) return 'Oyun bitti';
@@ -186,8 +186,16 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
         <div className={`hand-area ${myTurn ? 'active' : ''}`}>
           {myTurn && g.phase === 'bidding' && (
             <div className="actions">
-              <span className="act-label">{cfg.auction ? 'İhale:' : 'Kaç el alacaksın?'}</span>
-              {cfg.auction && (
+              <span className="act-label">
+                {range?.forced
+                  ? cfg.auction
+                    ? 'Herkes pas geçti, ihale sana kaldı:'
+                    : `Zoruncusun, en az ${range.min} demelisin:`
+                  : cfg.auction
+                    ? 'İhale:'
+                    : 'Kaç el alacaksın?'}
+              </span>
+              {range?.canPass && (
                 <button className="pass" onClick={() => act({ type: 'bid', bid: 'pass' })}>
                   Pas
                 </button>
