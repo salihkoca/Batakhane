@@ -189,7 +189,7 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
               <span className="act-label">
                 {range?.forced
                   ? cfg.auction
-                    ? 'Herkes pas geçti, ihale sana kaldı:'
+                    ? 'Zoruncusun. Pas dersen ve kimse 8 demezse ihale sana 7 ile kalır:'
                     : `Zoruncusun, en az ${range.min} demelisin:`
                   : cfg.auction
                     ? 'İhale:'
@@ -197,7 +197,7 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
               </span>
               {range?.canPass && (
                 <button className="pass" onClick={() => act({ type: 'bid', bid: 'pass' })}>
-                  Pas
+                  {range.forced ? 'Pas (7 bende)' : 'Pas'}
                 </button>
               )}
               {bidOptions.map((b) => (

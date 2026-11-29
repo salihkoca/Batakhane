@@ -44,6 +44,13 @@ export interface Store {
   deleteSession(token: string): Promise<void>;
   saveGame(game: GameRecord): Promise<void>;
   listGames(): Promise<GameRecord[]>; // en yeni önce
+  listUsers(): Promise<PublicUserRow[]>; // kayıt sırasına göre, şifre özeti olmadan
+}
+
+export interface PublicUserRow {
+  id: string;
+  username: string;
+  createdAt: number;
 }
 
 const key = (username: string) => username.toLocaleLowerCase('tr');
@@ -101,6 +108,11 @@ export class FileStore implements Store {
   }
   async listGames() {
     return this.data.games.slice().sort((a, b) => b.playedAt - a.playedAt);
+  }
+  async listUsers() {
+    return this.data.users
+      .map(({ id, username, createdAt }) => ({ id, username, createdAt }))
+      .sort((a, b) => a.createdAt - b.createdAt);
   }
 }
 
@@ -189,6 +201,10 @@ export class PgStore implements Store {
       hands: x.hands,
       players: typeof x.players === 'string' ? JSON.parse(x.players) : x.players,
     }));
+  }
+  async listUsers() {
+    const r = await this.db.query('SELECT id, username, created_at FROM users ORDER BY created_at');
+    return r.rows.map((x) => ({ id: x.id, username: x.username, createdAt: Number(x.created_at) }));
   }
 }
 

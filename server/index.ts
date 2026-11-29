@@ -89,6 +89,20 @@ app.get('/api/games', async (req: Request, res: Response) => {
   res.json({ games: games.slice(0, 200), stats: computeStats(games) });
 });
 
+app.get('/api/users', async (req: Request, res: Response) => {
+  if (!(await userFromCookie(req.headers.cookie))) return void res.status(401).json({ error: 'Giriş yap' });
+  const [users, games] = await Promise.all([store.listUsers(), store.listGames()]);
+  const count = new Map<string, { games: number; kink: number }>();
+  for (const g of games)
+    for (const p of g.players) {
+      const c = count.get(p.userId) ?? { games: 0, kink: 0 };
+      c.games++;
+      if (p.title === 'Kink') c.kink++;
+      count.set(p.userId, c);
+    }
+  res.json({ users: users.map((u) => ({ ...u, ...(count.get(u.id) ?? { games: 0, kink: 0 }) })) });
+});
+
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 if (existsSync(dist)) {
   app.use(express.static(dist));

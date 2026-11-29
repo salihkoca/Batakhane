@@ -27,6 +27,10 @@ for (const [name, make] of [['dosya', fileStore], ['postgres', pgStore]] as cons
       await expect(login(store, 'Salih', 'yanlis')).rejects.toThrow('yanlış');
       const again = await login(store, 'SALİH'.toLocaleLowerCase('tr'), 'gizli123');
       expect(again.user.id).toBe(user.id);
+      await register(store, 'Ali', 'gizli456');
+      const users = await store.listUsers();
+      expect(users.map((u) => u.username)).toEqual(['Salih', 'Ali']);
+      expect(Object.keys(users[0]).sort()).toEqual(['createdAt', 'id', 'username']);
       await store.deleteSession(token);
       expect(await store.getSessionUser(token)).toBeNull();
 

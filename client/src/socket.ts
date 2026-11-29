@@ -40,4 +40,17 @@ export const api = {
     if (!r.ok) throw new Error('Skorlar yüklenemedi');
     return r.json();
   },
+  async users(): Promise<UserRow[]> {
+    const r = await fetch('/api/users', { credentials: 'same-origin' });
+    if (!r.ok) throw new Error('Kullanıcılar yüklenemedi');
+    return (await r.json()).users;
+  },
 };
+
+export interface UserRow {
+  id: string;
+  username: string;
+  createdAt: number;
+  games: number;
+  kink: number;
+}
