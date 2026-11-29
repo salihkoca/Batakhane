@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { RoomView } from '../../server/rooms';
 import type { Card, Suit } from '../../src/cards';
 import { cardName, sameCard, sortHand, SUIT_NAMES } from '../../src/cards';
@@ -103,42 +103,75 @@ export function Table({ view, run }: { view: RoomView; run: Run }) {
 
   return (
     <div className="table-wrap">
-      <header className="topbar">
-        <b>Batakhane</b>
-        <span>
-          {VARIANT_NAMES[view.variant]} · El {Math.min(g.handNo + 1, view.handsTotal)}/{view.handsTotal} · Oda {view.code}
-        </span>
-        <span className="trump">
-          Koz: {g.trump ? <b className={g.trump === 'H' || g.trump === 'D' ? 'red' : ''}>{SUIT_SYMBOL[g.trump]} {SUIT_NAMES[g.trump]}</b> : '?'}
+      <header className="topbar wood">
+        <div className="tb-left">
+          <span className="counter">
+            {Math.min(g.handNo + 1, view.handsTotal)}/{view.handsTotal}
+          </span>
+          <span className="room">Oda {view.code}</span>
+        </div>
+        <div className="tb-title">{VARIANT_NAMES[view.variant].toLocaleUpperCase('tr')}</div>
+        <div className="tb-right">
+          <span className="trump-chip" title="Koz">
+            {g.trump ? (
+              <b className={g.trump === 'H' || g.trump === 'D' ? 'red' : ''}>{SUIT_SYMBOL[g.trump]}</b>
+            ) : (
+              '?'
+            )}
+          </span>
           {g.highBid !== null && g.bidder !== null && cfg.auction && (
-            <> · İhale: {name(g.bidder)} {g.highBid}</>
+            <span className="bid-chip">
+              {name(g.bidder)} · {g.highBid}
+            </span>
           )}
-        </span>
+        </div>
       </header>
 
       <div className={`felt n${n}`}>
         {view.seats.map((s) => {
           const p = pos(s.seat);
-          if (p === 'bottom' && me >= 0) return null;
+          const active = g.turn === s.seat && !view.finished;
+          if (p === 'bottom' && me >= 0) {
+            return (
+              <PlayerBox
+                key={s.seat}
+                className="self"
+                seat={s.seat}
+                name={name(s.seat)}
+                total={s.total}
+                badges={[bidLabel(s.bid, cfg.auction), `${s.tricksWon} el`]}
+                active={active}
+                dealer={s.seat === g.dealer}
+                connected={s.connected}
+                team={cfg.teams ? (s.seat % 2 === 0 ? 'A' : 'B') : undefined}
+              />
+            );
+          }
           return (
-            <div key={s.seat} className={`opponent ${p} ${g.turn === s.seat && !view.finished ? 'active' : ''}`}>
-              <div className="pname">
-                {name(s.seat)}
-                {!s.connected && <small className="off"> (koptu)</small>}
-                {s.seat === g.dealer && <small className="dealer"> · dağıtıcı</small>}
-              </div>
+            <div key={s.seat} className={`opponent ${p}`}>
+              <PlayerBox
+                seat={s.seat}
+                name={name(s.seat)}
+                total={s.total}
+                badges={[bidLabel(s.bid, cfg.auction), `${s.tricksWon} el`]}
+                active={active}
+                dealer={s.seat === g.dealer}
+                connected={s.connected}
+                team={cfg.teams ? (s.seat % 2 === 0 ? 'A' : 'B') : undefined}
+              />
               <CardBack count={s.cardCount} />
-              <div className="pinfo">
-                {bidLabel(s.bid, cfg.auction)} · Aldığı: {s.tricksWon} · Puan: {s.total}
-              </div>
             </div>
           );
         })}
 
         <div className={`trick ${trick ? '' : 'last'}`}>
-          {shownTrick?.plays.map((pl) => (
-            <div key={pl.player} className={`tcard ${pos(pl.player)} ${shownTrick.winner === pl.player ? 'won' : ''}`}>
-              <CardView card={pl.card} small />
+          {shownTrick?.plays.map((pl, i) => (
+            <div
+              key={pl.player}
+              className={`tcard ${pos(pl.player)} ${shownTrick.winner === pl.player ? 'won' : ''}`}
+              style={{ zIndex: i }}
+            >
+              <CardView card={pl.card} />
             </div>
           ))}
           {!trick && g.lastTrick && g.lastTrick.winner !== undefined && (
@@ -146,22 +179,21 @@ export function Table({ view, run }: { view: RoomView; run: Run }) {
           )}
         </div>
 
-        <div className="status">{phaseText()}</div>
+        <div className={`status ${myTurn ? 'mine' : ''}`}>{phaseText()}</div>
       </div>
 
       {me >= 0 && (
-        <div className={`me ${myTurn ? 'active' : ''}`}>
-          <div className="pinfo">
-            <b>{name(me)}</b> · {bidLabel(view.seats[me].bid, cfg.auction)} · Aldığın: {view.seats[me].tricksWon} · Puan:{' '}
-            {view.seats[me].total}
-            {cfg.teams && <> · Eşin: {name((me + 2) % 4)}</>}
-          </div>
-
+        <div className={`hand-area ${myTurn ? 'active' : ''}`}>
           {myTurn && g.phase === 'bidding' && (
             <div className="actions">
-              {cfg.auction && <button onClick={() => act({ type: 'bid', bid: 'pass' })}>Pas</button>}
+              <span className="act-label">{cfg.auction ? 'İhale:' : 'Kaç el alacaksın?'}</span>
+              {cfg.auction && (
+                <button className="pass" onClick={() => act({ type: 'bid', bid: 'pass' })}>
+                  Pas
+                </button>
+              )}
               {bidOptions.map((b) => (
-                <button key={b} onClick={() => act({ type: 'bid', bid: b })}>
+                <button key={b} className="num" onClick={() => act({ type: 'bid', bid: b })}>
                   {b}
                 </button>
               ))}
@@ -170,7 +202,9 @@ export function Table({ view, run }: { view: RoomView; run: Run }) {
 
           {myTurn && g.phase === 'burying' && (
             <div className="actions">
-              <span>Gömmek için {cfg.kitty} kart seç ({selected.length}/{cfg.kitty})</span>
+              <span className="act-label">
+                Gömmek için {cfg.kitty} kart seç ({selected.length}/{cfg.kitty})
+              </span>
               <button className="primary" disabled={selected.length !== cfg.kitty} onClick={() => act({ type: 'bury', cards: selected })}>
                 Göm
               </button>
@@ -179,9 +213,9 @@ export function Table({ view, run }: { view: RoomView; run: Run }) {
 
           {myTurn && g.phase === 'trump' && (
             <div className="actions">
-              <span>Kozu seç:</span>
+              <span className="act-label">Kozu seç:</span>
               {(['S', 'H', 'D', 'C'] as Suit[]).map((s) => (
-                <button key={s} className={s === 'H' || s === 'D' ? 'red' : ''} onClick={() => act({ type: 'trump', suit: s })}>
+                <button key={s} className={`suit-btn ${s === 'H' || s === 'D' ? 'red' : ''}`} onClick={() => act({ type: 'trump', suit: s })}>
                   {SUIT_SYMBOL[s]} {SUIT_NAMES[s]}
                 </button>
               ))}
@@ -189,10 +223,11 @@ export function Table({ view, run }: { view: RoomView; run: Run }) {
           )}
 
           <div className="hand">
-            {hand.map((c) => (
+            {hand.map((c, i) => (
               <CardView
                 key={`${c.suit}${c.rank}`}
                 card={c}
+                style={fanStyle(i, hand.length)}
                 selected={selected.some((s) => sameCard(s, c))}
                 disabled={g.phase === 'playing' && myTurn && !isLegal(c)}
                 onClick={myTurn && (g.phase === 'burying' || g.phase === 'playing') ? () => onCard(c) : undefined}
@@ -200,10 +235,9 @@ export function Table({ view, run }: { view: RoomView; run: Run }) {
             ))}
           </div>
           {g.buried.length > 0 && (
-            <div className="hint">
-              Gömdüğün kartlar: {g.buried.map((c) => cardName(c)).join(', ')}
-            </div>
+            <div className="hint">Gömdüğün kartlar: {g.buried.map((c) => cardName(c)).join(', ')}</div>
           )}
+          {cfg.teams && <div className="hint">Eşin: {name((me + 2) % 4)}</div>}
         </div>
       )}
 
@@ -227,6 +261,70 @@ export function Table({ view, run }: { view: RoomView; run: Run }) {
       {view.finished && view.standings && <FinalBoard view={view} run={run} />}
     </div>
   );
+}
+
+const AVATAR_COLORS = [
+  ['#e08a3c', '#8a3f12'],
+  ['#4f8fd8', '#1d3f78'],
+  ['#c1528f', '#5e1840'],
+  ['#5fb37a', '#1d5a33'],
+];
+
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toLocaleUpperCase('tr'))
+    .join('');
+}
+
+function PlayerBox(props: {
+  seat: number;
+  name: string;
+  total: number;
+  badges: string[];
+  active: boolean;
+  dealer: boolean;
+  connected: boolean;
+  team?: string;
+  className?: string;
+}) {
+  const [c1, c2] = AVATAR_COLORS[props.seat % AVATAR_COLORS.length];
+  return (
+    <div className={`pbox ${props.active ? 'active' : ''} ${props.className ?? ''}`}>
+      <div className="avatar" style={{ background: `linear-gradient(145deg, ${c1}, ${c2})` }}>
+        {initials(props.name)}
+        {props.dealer && <span className="dealer-chip" title="Dağıtıcı">D</span>}
+        {props.team && <span className="team-chip">{props.team}</span>}
+      </div>
+      <div className="pbox-body">
+        <div className="pbox-name">
+          {props.name}
+          {!props.connected && <span className="off"> · koptu</span>}
+        </div>
+        <div className="pbox-score">{props.total} puan</div>
+        <div className="pbox-badges">
+          {props.badges.map((b) => (
+            <span key={b}>{b}</span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Eldeki kartları hafif yelpaze şeklinde açar. */
+function fanStyle(i: number, n: number) {
+  const mid = (n - 1) / 2;
+  const off = i - mid;
+  const step = n > 14 ? 1.6 : 2.2;
+  return {
+    '--rot': `${off * step}deg`,
+    '--lift': `${Math.abs(off) * Math.abs(off) * (n > 14 ? 0.3 : 0.45)}px`,
+    '--ov': n > 17 ? '-48px' : n > 14 ? '-40px' : '-30px',
+    zIndex: i,
+  } as React.CSSProperties;
 }
 
 function bidLabel(bid: number | 'pass' | null, auction: boolean) {
