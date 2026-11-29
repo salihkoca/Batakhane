@@ -110,31 +110,34 @@ interface Queryable {
   query(text: string, params?: unknown[]): Promise<{ rows: any[] }>;
 }
 
+export const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    username TEXT NOT NULL,
+    username_key TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at BIGINT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS sessions (
+    token TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    created_at BIGINT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS games (
+    id TEXT PRIMARY KEY,
+    variant TEXT NOT NULL,
+    played_at BIGINT NOT NULL,
+    hands INTEGER NOT NULL,
+    players JSONB NOT NULL
+  )`,
+];
+
 export class PgStore implements Store {
   constructor(private db: Queryable) {}
 
+  /** Şema: tablolar yoksa oluşturulur (her ifade ayrı sorgu; Neon HTTP sürücüsü tek ifade kabul eder). */
   async init() {
-    await this.db.query(`
-      CREATE TABLE IF NOT EXISTS users (
-        id TEXT PRIMARY KEY,
-        username TEXT NOT NULL,
-        username_key TEXT NOT NULL UNIQUE,
-        password_hash TEXT NOT NULL,
-        created_at BIGINT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS sessions (
-        token TEXT PRIMARY KEY,
-        user_id TEXT NOT NULL,
-        created_at BIGINT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS games (
-        id TEXT PRIMARY KEY,
-        variant TEXT NOT NULL,
-        played_at BIGINT NOT NULL,
-        hands INTEGER NOT NULL,
-        players JSONB NOT NULL
-      );
-    `);
+    for (const stmt of SCHEMA) await this.db.query(stmt);
   }
 
   private toUser(r: any): User {
@@ -189,16 +192,34 @@ export class PgStore implements Store {
   }
 }
 
+/**
+ * Veritabanı seçimi:
+ * - DATABASE_URL + node-postgres (varsayılan): Render gibi sürekli çalışan sunucular için
+ *   önerilen yol. Neon'un havuzlu (-pooler) adresi kullanılır, SSL ayarı adresteki sslmode'dan gelir.
+ * - DATABASE_URL + DB_DRIVER=neon-http: Neon'un HTTPS sürücüsü. Doğrudan Postgres bağlantısı
+ *   (5432) açılamayan, sadece HTTPS proxy'si olan ortamlar için (HTTPS_PROXY'ye uyar).
+ * - DATABASE_URL yoksa: JSON dosyası (sadece yerelde denemek için).
+ */
 export async function openStore(): Promise<Store> {
   let store: Store;
-  if (process.env.DATABASE_URL) {
+  const url = process.env.DATABASE_URL;
+  if (url && process.env.DB_DRIVER === 'neon-http') {
+    const { neon, neonConfig } = await import('@neondatabase/serverless');
+    const proxy = process.env.HTTPS_PROXY ?? process.env.https_proxy;
+    if (proxy) {
+      const { ProxyAgent, fetch: proxyFetch } = await import('undici');
+      const dispatcher = new ProxyAgent(proxy);
+      neonConfig.fetchFunction = (input: any, init: any) => proxyFetch(input, { ...init, dispatcher });
+    }
+    const sql = neon(url, { fullResults: true });
+    store = new PgStore({ query: (text, params) => sql.query(text, (params ?? []) as any[]) as any });
+    console.log('Veritabanı: Neon Postgres (HTTPS sürücüsü)');
+  } else if (url) {
     const { default: pg } = await import('pg');
-    const pool = new pg.Pool({
-      connectionString: process.env.DATABASE_URL,
-      ssl: process.env.DATABASE_URL.includes('localhost') ? undefined : { rejectUnauthorized: false },
-    });
+    const pool = new pg.Pool({ connectionString: url, max: 10, idleTimeoutMillis: 30_000 });
+    pool.on('error', (e) => console.error('Veritabanı bağlantı hatası', e));
     store = new PgStore(pool);
-    console.log('Veritabanı: PostgreSQL');
+    console.log('Veritabanı: Neon Postgres (node-postgres, havuzlu bağlantı)');
   } else {
     const path = process.env.DATA_FILE ?? 'data/batakhane.json';
     store = new FileStore(path);

@@ -33,14 +33,19 @@ npm run typecheck
 
 ## Yayına alma (Render + Neon, ikisi de ücretsiz)
 
-Kullanıcılar ve skorlar kalıcı bir veritabanında durur. Render'ın ücretsiz sunucusu yeniden başlayınca
-dosyaları siler, bu yüzden veritabanı için Neon kullanıyoruz.
+Kullanıcılar ve skorlar Neon Postgres'te durur (`neon.ts`, proje `polished-scene-89893761`, `production` dalı).
+Render'ın ücretsiz sunucusu yeniden başlayınca dosyaları siler, bu yüzden veritabanı Neon'da.
 
-1. [neon.tech](https://neon.tech)'te ücretsiz hesap aç, yeni proje oluştur.
-   **Connection string**'i kopyala (`postgresql://...` ile başlar).
+1. Bağlantı adresini al: `neon env pull` (`.env.local`'a yazar) ya da Neon konsolunda **Connect** →
+   havuzlu (`-pooler`) adres. `postgresql://...` ile başlar. Bu adres gizlidir, repoya koyma.
 2. [render.com](https://render.com)'da GitHub ile giriş yap, **New → Blueprint** seç, bu repoyu bağla.
-3. Render `DATABASE_URL` isteyecek: Neon'dan kopyaladığın adresi yapıştır, **Apply**'a bas.
+3. Render `DATABASE_URL` isteyecek: 1. adımdaki adresi yapıştır, **Apply**'a bas.
 4. Bitince `https://batakhane-xxxx.onrender.com` gibi bir adres verir. Arkadaşlarına bu linki gönder.
+
+Yerelde `npm start` ve `npm run dev`, `.env.local` dosyası varsa `DATABASE_URL`'i oradan okur.
+Sunucu varsayılan olarak `node-postgres` ile havuzlu bağlantı kullanır (sürekli çalışan sunucu için önerilen).
+Doğrudan Postgres bağlantısı açılamayan, sadece HTTPS proxy'si olan bir ortamda `DB_DRIVER=neon-http`
+ile Neon'un HTTPS sürücüsü kullanılabilir.
 
 Tablolar ilk açılışta kendiliğinden oluşur. `DATABASE_URL` verilmezse veriler `data/batakhane.json`
 dosyasına yazılır (sadece kendi bilgisayarında denemek için).

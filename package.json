@@ -4,21 +4,23 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k \"tsx watch server/index.ts\" \"vite\"",
+    "dev": "concurrently -k \"tsx watch --env-file-if-exists=.env.local server/index.ts\" \"vite\"",
     "build": "vite build",
-    "start": "tsx server/index.ts",
+    "start": "tsx --env-file-if-exists=.env.local server/index.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@neon/config": "^1.14.8",
     "@neon/env": "^2.1.11",
+    "@neondatabase/serverless": "^1.2.2",
     "bcryptjs": "^3.0.3",
     "cookie": "^2.0.2",
     "express": "^4.21.2",
     "pg": "^8.23.1",
     "socket.io": "^4.8.1",
-    "tsx": "^4.19.2"
+    "tsx": "^4.19.2",
+    "undici": "^8.14.0"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
