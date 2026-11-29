@@ -5,6 +5,7 @@ import {
   RuleError,
   VARIANTS,
   Variant,
+  bidRange,
   bury,
   chooseTrump,
   dealHand,
@@ -115,6 +116,11 @@ describe('kart atma kuralları', () => {
     expect(legalPlays(t, 0)).toEqual(cs('H5 H6'));
   });
 
+  it('eşlide koz açılmadan da kozla başlanabilir', () => {
+    const s = playing('esli', ['H5 S2', 'S3', 'S4', 'S5'], 'H', 0, false);
+    expect(legalPlays(s, 0)).toEqual(cs('H5 S2'));
+  });
+
   it('kural dışı kart ve sıra dışı oyun reddedilir', () => {
     let s = playing('gommeli', ['S9', 'S2 SK', 'S3'], 'H', 0, true);
     expect(() => playCard(s, 1, c('S2'))).toThrow(RuleError);
@@ -124,15 +130,15 @@ describe('kart atma kuralları', () => {
 });
 
 describe('ihale', () => {
-  it('gömmeli: ihaleyi alan gömüyü alır, 4 kart gömer, koz söyler', () => {
+  it('gömmeli: ihale 8 ile başlar, ihaleyi alan gömüyü alır, 4 kart gömer, koz söyler', () => {
     let s = dealHand('gommeli', 0, seededRng(1));
     expect(s.hands.map((h) => h.length)).toEqual([16, 16, 16]);
     expect(s.kitty.length).toBe(4);
     expect(s.turn).toBe(1);
-    expect(() => placeBid(s, 1, 4)).toThrow(RuleError);
-    s = placeBid(s, 1, 5);
-    s = placeBid(s, 2, 6);
-    expect(() => placeBid(s, 0, 6)).toThrow(RuleError);
+    expect(() => placeBid(s, 1, 7)).toThrow(RuleError);
+    s = placeBid(s, 1, 8);
+    s = placeBid(s, 2, 9);
+    expect(() => placeBid(s, 0, 9)).toThrow(RuleError);
     s = placeBid(s, 0, 'pass');
     s = placeBid(s, 1, 'pass');
     expect(s.phase).toBe('burying');
@@ -145,16 +151,37 @@ describe('ihale', () => {
     expect(s.turn).toBe(2);
   });
 
-  it('herkes pas derse yeniden dağıtılır', () => {
-    let s = dealHand('esli', 3, seededRng(2));
-    for (const p of [0, 1, 2, 3]) s = placeBid(s, p, 'pass');
-    expect(s.phase).toBe('redeal');
+  it('herkes pas geçerse ihale zoruncuya (dağıtıcı) 7 ile kalır, zoruncu pas geçemez', () => {
+    for (const variant of ['gommeli', 'esli'] as Variant[]) {
+      const n = VARIANTS[variant].players;
+      const dealer = n - 1;
+      let s = dealHand(variant, dealer, seededRng(2));
+      for (let p = 0; p < n - 1; p++) s = placeBid(s, p, 'pass');
+      expect(s.turn).toBe(dealer);
+      expect(bidRange(s, dealer)).toMatchObject({ min: 7, canPass: false, forced: true });
+      expect(() => placeBid(s, dealer, 'pass')).toThrow(RuleError);
+      expect(() => placeBid(s, dealer, 6)).toThrow(RuleError);
+      s = placeBid(s, dealer, 7);
+      expect(s.bidder).toBe(dealer);
+      expect(s.highBid).toBe(7);
+      expect(s.phase).toBe(variant === 'gommeli' ? 'burying' : 'trump');
+    }
   });
 
-  it('eşli: en az 7', () => {
+  it('biri ihale verdiyse zoruncu da pas geçebilir', () => {
+    let s = dealHand('esli', 3, seededRng(3));
+    s = placeBid(s, 0, 8);
+    s = placeBid(s, 1, 'pass');
+    s = placeBid(s, 2, 'pass');
+    expect(bidRange(s, 3)).toMatchObject({ min: 9, canPass: true });
+    s = placeBid(s, 3, 'pass');
+    expect(s.bidder).toBe(0);
+  });
+
+  it('eşli: ihale 8 ile başlar', () => {
     let s = dealHand('esli', 0, seededRng(3));
-    expect(() => placeBid(s, 1, 6)).toThrow(RuleError);
-    s = placeBid(s, 1, 7);
+    expect(() => placeBid(s, 1, 7)).toThrow(RuleError);
+    s = placeBid(s, 1, 8);
     s = placeBid(s, 2, 'pass');
     s = placeBid(s, 3, 'pass');
     s = placeBid(s, 0, 'pass');
@@ -162,9 +189,12 @@ describe('ihale', () => {
     expect(s.bidder).toBe(1);
   });
 
-  it('koz maça: herkes söz verir, koz maça', () => {
+  it('koz maça: herkes söz verir, zoruncu en az 4 der, koz maça', () => {
     let s = dealHand('kozmaca', 0, seededRng(4));
-    for (const [p, b] of [[1, 3], [2, 0], [3, 4], [0, 2]]) s = placeBid(s, p, b);
+    for (const [p, b] of [[1, 3], [2, 0], [3, 4]]) s = placeBid(s, p, b);
+    expect(bidRange(s, 0)).toMatchObject({ min: 4, forced: true });
+    expect(() => placeBid(s, 0, 3)).toThrow(RuleError);
+    s = placeBid(s, 0, 4);
     expect(s.phase).toBe('playing');
     expect(s.trump).toBe('S');
     expect(s.turn).toBe(1);
@@ -185,7 +215,9 @@ describe('puanlama', () => {
   });
 
   it('koz maça', () => {
-    expect(scoreHand(done('kozmaca', [4, 0, 6, 3], { bids: [3, 0, 7, 3] }))).toEqual([31, 0, -70, 30]);
+    // Tam tutturan söz × 10; fazla (+1) ya da az alan batar.
+    expect(scoreHand(done('kozmaca', [4, 0, 6, 3], { bids: [3, 0, 7, 3] }))).toEqual([-30, 0, -70, 30]);
+    expect(scoreHand(done('kozmaca', [5, 2, 4, 2], { bids: [5, 2, 4, 3] }))).toEqual([50, 20, 40, -30]);
   });
 
   it('eşli', () => {
@@ -205,8 +237,8 @@ function simulate(variant: Variant, seed: number) {
     const p = h.turn;
     const cfg = VARIANTS[variant];
     if (h.phase === 'bidding') {
-      const min = Math.max(cfg.minBid, (h.highBid ?? cfg.minBid - 1) + 1);
-      const b = !cfg.auction ? Math.floor(rng() * 5) : rng() < 0.5 && min <= cfg.maxBid ? min : 'pass';
+      const r = bidRange(h, p);
+      const b = !r.canPass || (rng() < 0.4 && r.min <= r.max) ? r.min + (cfg.auction ? 0 : Math.floor(rng() * 3)) : 'pass';
       h = placeBid(h, p, b);
     } else if (h.phase === 'burying') h = bury(h, p, h.hands[p].slice(0, 4));
     else if (h.phase === 'trump') h = chooseTrump(h, p, (['S', 'H', 'D', 'C'] as Suit[])[Math.floor(rng() * 4)]);

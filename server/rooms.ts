@@ -4,6 +4,8 @@
 import { Card, Suit } from '../src/cards';
 import {
   Bid,
+  BidRange,
+  bidRange,
   HandState,
   Phase,
   SpecialEvent,
@@ -274,6 +276,7 @@ export interface RoomView {
     lastTrick: Trick | null;
     myHand: Card[];
     legal: Card[];
+    bidRange: BidRange | null;
     buried: Card[];
     results: HandResult[];
     specials: (SpecialEvent & { handNo: number })[];
@@ -325,6 +328,7 @@ export function viewFor(room: Room, playerId: string): RoomView {
             lastTrick: room.lastTrick,
             myHand: mySeat >= 0 ? h.hands[mySeat] : [],
             legal: mySeat >= 0 && h.turn === mySeat ? legalPlays(h, mySeat) : [],
+            bidRange: mySeat >= 0 && h.turn === mySeat && h.phase === 'bidding' ? bidRange(h, mySeat) : null,
             buried: mySeat >= 0 && mySeat === h.bidder ? h.buried : [],
             results: m.results,
             specials: room.specialLog,

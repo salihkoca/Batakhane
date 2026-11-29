@@ -16,12 +16,20 @@ export interface VariantConfig {
   auction: boolean;
   fixedTrump: Suit | null;
   teams: boolean;
+  /**
+   * Zoruncunun (dağıtıcı, en son konuşan) en az söylemesi gereken.
+   * İhaleli oyunlarda: herkes pas geçerse ihale zoruncuya bu değerden kalır.
+   * Koz maça'da: zoruncunun sözü en az bu kadar olmalı.
+   */
+  forcedBid: number;
+  /** true: koz açılmadan da kozla başlanabilir (eşli). */
+  leadTrumpAnytime: boolean;
 }
 
 export const VARIANTS: Record<Variant, VariantConfig> = {
-  gommeli: { players: 3, cardsEach: 16, kitty: 4, minBid: 5, maxBid: 16, auction: true, fixedTrump: null, teams: false },
-  kozmaca: { players: 4, cardsEach: 13, kitty: 0, minBid: 0, maxBid: 13, auction: false, fixedTrump: 'S', teams: false },
-  esli: { players: 4, cardsEach: 13, kitty: 0, minBid: 7, maxBid: 13, auction: true, fixedTrump: null, teams: true },
+  gommeli: { players: 3, cardsEach: 16, kitty: 4, minBid: 8, maxBid: 16, auction: true, fixedTrump: null, teams: false, forcedBid: 7, leadTrumpAnytime: false },
+  kozmaca: { players: 4, cardsEach: 13, kitty: 0, minBid: 0, maxBid: 13, auction: false, fixedTrump: 'S', teams: false, forcedBid: 4, leadTrumpAnytime: false },
+  esli: { players: 4, cardsEach: 13, kitty: 0, minBid: 8, maxBid: 13, auction: true, fixedTrump: null, teams: true, forcedBid: 7, leadTrumpAnytime: true },
 };
 
 export const VARIANT_NAMES: Record<Variant, string> = {
@@ -136,15 +144,41 @@ function startPlay(s: HandState, leader: number) {
   s.current = { leader, plays: [] };
 }
 
+export interface BidRange {
+  min: number;
+  max: number;
+  canPass: boolean;
+  /** Bu oyuncu şu an zoruncu mu (pas geçemez / en az forcedBid). */
+  forced: boolean;
+}
+
+/** Sırası gelen oyuncunun söyleyebileceği ihale/söz aralığı. Zoruncu = dağıtıcı. */
+export function bidRange(s: HandState, player: number): BidRange {
+  const cfg = VARIANTS[s.variant];
+  const zoruncu = player === s.dealer;
+  if (!cfg.auction) {
+    return { min: zoruncu ? cfg.forcedBid : cfg.minBid, max: cfg.maxBid, canPass: false, forced: zoruncu };
+  }
+  const othersPassed = s.bids.every((b, p) => p === player || b === 'pass');
+  if (zoruncu && s.highBid === null && othersPassed) {
+    return { min: cfg.forcedBid, max: cfg.maxBid, canPass: false, forced: true };
+  }
+  return { min: Math.max(cfg.minBid, (s.highBid ?? 0) + 1), max: cfg.maxBid, canPass: true, forced: false };
+}
+
 /** İhale (gömmeli, eşli) ya da söz (koz maça). */
 export function placeBid(state: HandState, player: number, bid: Bid): HandState {
   assertTurn(state, 'bidding', player);
   const cfg = VARIANTS[state.variant];
   const s = clone(state);
 
+  const range = bidRange(state, player);
+
   if (!cfg.auction) {
-    if (bid === 'pass' || !Number.isInteger(bid) || bid < cfg.minBid || bid > cfg.maxBid)
-      throw new RuleError(`Söz ${cfg.minBid} ile ${cfg.maxBid} arasında olmalı`);
+    if (bid === 'pass' || !Number.isInteger(bid) || bid < range.min || bid > range.max)
+      throw new RuleError(
+        range.forced ? `Zoruncu en az ${range.min} demek zorunda` : `Söz ${range.min} ile ${range.max} arasında olmalı`,
+      );
     s.bids[player] = bid;
     if (s.bids.every((b) => b !== null)) startPlay(s, (s.dealer + 1) % s.n);
     else s.turn = next(s, player);
@@ -152,11 +186,12 @@ export function placeBid(state: HandState, player: number, bid: Bid): HandState 
   }
 
   if (bid === 'pass') {
+    if (!range.canPass) throw new RuleError(`Herkes pas geçti, ihale sana kaldı: en az ${range.min} söyle`);
     s.bids[player] = 'pass';
   } else {
-    if (!Number.isInteger(bid) || bid < cfg.minBid || bid > cfg.maxBid)
-      throw new RuleError(`İhale ${cfg.minBid} ile ${cfg.maxBid} arasında olmalı`);
-    if (s.highBid !== null && bid <= s.highBid) throw new RuleError(`İhale ${s.highBid}'den büyük olmalı`);
+    if (!Number.isInteger(bid) || bid > range.max) throw new RuleError(`İhale en fazla ${range.max} olabilir`);
+    if (bid < range.min)
+      throw new RuleError(s.highBid !== null ? `İhale ${s.highBid}'den büyük olmalı` : `İhale en az ${range.min} ile başlar`);
     s.bids[player] = bid;
     s.highBid = bid;
     s.bidder = player;
@@ -236,7 +271,7 @@ export function legalPlays(s: HandState, player: number): Card[] {
   const plays = s.current.plays;
 
   if (plays.length === 0) {
-    if (s.trumpBroken) return hand.slice();
+    if (s.trumpBroken || VARIANTS[s.variant].leadTrumpAnytime) return hand.slice();
     const nonTrump = hand.filter((c) => c.suit !== trump);
     return nonTrump.length ? nonTrump : hand.slice();
   }
@@ -320,8 +355,9 @@ export function scoreHand(s: HandState): number[] {
     }
     case 'kozmaca':
       return won.map((t, p) => {
+        // Tam sözü tutturmak gerekir: fazla da alsan az da alsan batarsın.
         const soz = s.bids[p] as number;
-        return t >= soz ? soz * 10 + (t - soz) : -soz * 10;
+        return t === soz ? soz * 10 : -soz * 10;
       });
     case 'esli': {
       const bid = s.highBid!;
