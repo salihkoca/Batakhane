@@ -22,16 +22,28 @@ export function App() {
   useEffect(() => {
     const onState = (v: RoomView) => {
       setView(v);
+      try {
+        sessionStorage.setItem('batakhane.joined', v.code);
+      } catch {
+        /* yok say */
+      }
       const url = new URL(location.href);
       url.searchParams.set('oda', v.code);
       history.replaceState(null, '', url);
     };
     const onConnect = () => {
       setConnected(true);
-      // Bağlantı koparsa odaya geri dön
+      // Bağlantı koparsa ya da sayfa yenilenirse, bu sekme daha önce girdiği odaya geri döner.
+      // Davet linkiyle yeni açılan sekme ise önce adını sorar.
       const c = codeFromUrl();
       const n = savedName();
-      if (c && n) void emit('room:join', { code: c, name: n });
+      let joined = '';
+      try {
+        joined = sessionStorage.getItem('batakhane.joined') ?? '';
+      } catch {
+        /* yok say */
+      }
+      if (c && n && joined === c) void emit('room:join', { code: c, name: n });
     };
     const onDisconnect = () => setConnected(false);
     socket.on('room:state', onState);

@@ -1,11 +1,13 @@
 import { io, Socket } from 'socket.io-client';
 
+// Oyuncu kimliği sekmeye özeldir: sayfa yenilenince aynı koltuğa dönülür,
+// ama her sekme ayrı bir oyuncudur (tek bilgisayarda birkaç sekmeyle denemek için).
 function storage(key: string, fallback: () => string): string {
   try {
-    const v = localStorage.getItem(key);
+    const v = sessionStorage.getItem(key);
     if (v) return v;
     const nv = fallback();
-    localStorage.setItem(key, nv);
+    sessionStorage.setItem(key, nv);
     return nv;
   } catch {
     return fallback();

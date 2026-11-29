@@ -10,6 +10,11 @@ Vale ile el alana **"Bacağa İş Yazdı ya"**, kızı atıp eli alamayana **"K�
 2. **Davet linkini kopyala** ve arkadaşlarına gönder (ya da 4 harfli oda kodunu söyle).
 3. Herkes oturunca oda sahibi **Oyunu başlat**'a basar.
 
+## Tek bilgisayarda denemek
+
+Her tarayıcı sekmesi ayrı bir oyuncudur. Bir sekmede oda aç, davet linkini kopyala,
+yeni sekmelere yapıştırıp farklı isimlerle katıl.
+
 ## Geliştirme
 
 ```bash
