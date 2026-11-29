@@ -3,41 +3,15 @@ import type { GameRecord } from '../../server/store';
 import type { Stats } from '../../server/stats';
 import type { Variant } from '../../src/engine';
 import { VARIANT_NAMES, VARIANTS } from '../../src/engine';
-import { api, Me } from './socket';
+import { RULES } from './rules';
+import { api, Me, UserRow } from './socket';
 
 export const VARIANT_ORDER: Variant[] = ['gommeli', 'kozmaca', 'esli'];
 
-const VARIANT_INFO: Record<Variant, { suit: string; line: string; rules: string[] }> = {
-  gommeli: {
-    suit: '♠',
-    line: '3 kişi · gömülü 4 kart',
-    rules: [
-      'Herkese 16 kart, ortaya 4 kart gömü.',
-      'İhale 8 ile başlar. Herkes pas geçerse ihale zoruncuya (dağıtıcı) 7 ile kalır.',
-      'İhaleyi alan gömüyü alır, 4 kart gömer, kozu söyler. Koz açılmadan kozla başlanmaz.',
-      'İhaleyi tutturan aldığı el kadar, batan ihale kadar eksi yazar.',
-    ],
-  },
-  kozmaca: {
-    suit: '♣',
-    line: '4 kişi · koz hep maça',
-    rules: [
-      'Herkese 13 kart, koz her zaman maça.',
-      'Herkes kaç el alacağını söyler, zoruncu (dağıtıcı) en az 4 demek zorunda.',
-      'Maça açılmadan maçayla başlanmaz.',
-      'Sözünü tam tutturan söz × 10 yazar. Bir fazla ya da eksik alan batar, söz × 10 eksi yazar.',
-    ],
-  },
-  esli: {
-    suit: '♥',
-    line: '4 kişi · karşılıklı eşler',
-    rules: [
-      'Karşılıklı oturanlar eş. Herkese 13 kart.',
-      'İhale 8 ile başlar. Herkes pas geçerse ihale zoruncuya (dağıtıcı) 7 ile kalır.',
-      'İhaleyi alan kozu söyler. Eşlide koz açılmadan da kozla başlanabilir.',
-      'Takımın elleri birlikte sayılır.',
-    ],
-  },
+const VARIANT_INFO: Record<Variant, { suit: string; line: string }> = {
+  gommeli: { suit: '♠', line: '3 kişi · gömülü 4 kart · ihale 8 ile başlar' },
+  kozmaca: { suit: '♣', line: '4 kişi · koz hep maça · tam söz' },
+  esli: { suit: '♥', line: '4 kişi · karşılıklı eşler · ihale 8 ile başlar' },
 };
 
 export function variantSuit(v: Variant) {
@@ -98,6 +72,8 @@ export function HomePage({ me, go }: { me: Me; go: (path: string) => void }) {
         </div>
       </section>
 
+      <UsersPanel meId={me.id} />
+
       {data && data.games.length > 0 && (
         <section className="card-panel">
           <h2>Son oyunlar</h2>
@@ -110,6 +86,33 @@ export function HomePage({ me, go }: { me: Me; go: (path: string) => void }) {
         </section>
       )}
     </div>
+  );
+}
+
+function UsersPanel({ meId }: { meId: string }) {
+  const [users, setUsers] = useState<UserRow[] | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    api.users().then(setUsers, (e) => setError(e.message));
+  }, []);
+  return (
+    <section className="card-panel">
+      <h2>Kullanıcılar{users ? ` (${users.length})` : ''}</h2>
+      {error && <p className="error">{error}</p>}
+      {users && (
+        <ul className="user-list">
+          {users.map((u) => (
+            <li key={u.id} className={u.id === meId ? 'me' : ''}>
+              <span className="ul-avatar">{u.username.slice(0, 1).toLocaleUpperCase('tr')}</span>
+              <span className="ul-name">{u.username}</span>
+              <span className="ul-sub">
+                {u.games} oyun · {u.kink} Kink · {new Date(u.createdAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -196,14 +199,18 @@ export function VariantPage({
       </div>
       {error && <p className="error center">{error}</p>}
 
-      <section className="card-panel">
-        <h2>Kurallar kısaca</h2>
-        <ul className="rules">
-          {VARIANT_INFO[variant].rules.map((r) => (
-            <li key={r}>{r}</li>
-          ))}
-          <li>Vale ile el alana "Bacağa İş Yazdı ya", kızı atıp eli alamayana "Kızını SİKTİRTİ" kartı çıkar.</li>
-        </ul>
+      <section className="card-panel rules-panel">
+        <h2>Oyunun kuralları</h2>
+        {RULES[variant].map((sec) => (
+          <div key={sec.title} className="rule-sec">
+            <h3>{sec.title}</h3>
+            <ul className="rules">
+              {sec.items.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </section>
     </div>
   );

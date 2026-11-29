@@ -17,9 +17,9 @@ export interface VariantConfig {
   fixedTrump: Suit | null;
   teams: boolean;
   /**
-   * Zoruncunun (dağıtıcı, en son konuşan) en az söylemesi gereken.
-   * İhaleli oyunlarda: herkes pas geçerse ihale zoruncuya bu değerden kalır.
-   * Koz maça'da: zoruncunun sözü en az bu kadar olmalı.
+   * Zoruncu: dağıtanın sağındaki oyuncu (ihaleye ilk o başlar).
+   * İhaleli oyunlarda: kimse 8 ve üstü demezse ihale zoruncuya bu değerle (7) kalır.
+   * Koz maça'da: zoruncunun sözü en az bu kadar (4) olmalı.
    */
   forcedBid: number;
   /** true: koz açılmadan da kozla başlanabilir (eşli). */
@@ -152,18 +152,22 @@ export interface BidRange {
   forced: boolean;
 }
 
-/** Sırası gelen oyuncunun söyleyebileceği ihale/söz aralığı. Zoruncu = dağıtıcı. */
+/** Zoruncu: dağıtanın sağındaki oyuncu. */
+export function zoruncuOf(s: HandState): number {
+  return (s.dealer + 1) % s.n;
+}
+
+/**
+ * Sırası gelen oyuncunun söyleyebileceği ihale/söz aralığı.
+ * İhaleli oyunlarda zoruncunun pas demesi "7 bende kalsın" demektir.
+ */
 export function bidRange(s: HandState, player: number): BidRange {
   const cfg = VARIANTS[s.variant];
-  const zoruncu = player === s.dealer;
+  const zoruncu = player === zoruncuOf(s);
   if (!cfg.auction) {
     return { min: zoruncu ? cfg.forcedBid : cfg.minBid, max: cfg.maxBid, canPass: false, forced: zoruncu };
   }
-  const othersPassed = s.bids.every((b, p) => p === player || b === 'pass');
-  if (zoruncu && s.highBid === null && othersPassed) {
-    return { min: cfg.forcedBid, max: cfg.maxBid, canPass: false, forced: true };
-  }
-  return { min: Math.max(cfg.minBid, (s.highBid ?? 0) + 1), max: cfg.maxBid, canPass: true, forced: false };
+  return { min: Math.max(cfg.minBid, (s.highBid ?? 0) + 1), max: cfg.maxBid, canPass: true, forced: zoruncu && s.highBid === null };
 }
 
 /** İhale (gömmeli, eşli) ya da söz (koz maça). */
@@ -186,7 +190,6 @@ export function placeBid(state: HandState, player: number, bid: Bid): HandState 
   }
 
   if (bid === 'pass') {
-    if (!range.canPass) throw new RuleError(`Herkes pas geçti, ihale sana kaldı: en az ${range.min} söyle`);
     s.bids[player] = 'pass';
   } else {
     if (!Number.isInteger(bid) || bid > range.max) throw new RuleError(`İhale en fazla ${range.max} olabilir`);
@@ -199,7 +202,11 @@ export function placeBid(state: HandState, player: number, bid: Bid): HandState 
 
   const passed = s.bids.filter((b) => b === 'pass').length;
   if (passed === s.n) {
-    s.phase = 'redeal';
+    // Kimse 8 ve üstü demedi: ihale zoruncuya 7 ile kalır.
+    s.bidder = zoruncuOf(s);
+    s.highBid = cfg.forcedBid;
+    s.bids[s.bidder] = cfg.forcedBid;
+    finishAuction(s);
     return s;
   }
   if ((passed === s.n - 1 && s.bidder !== null) || s.highBid === cfg.maxBid) {
