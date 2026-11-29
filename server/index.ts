@@ -1,17 +1,93 @@
-// Batakhane sunucusu: Socket.IO ile canlı oyun, derlenmiş arayüzü de sunar.
+// Batakhane sunucusu: giriş, skor geçmişi API'si, Socket.IO ile canlı oyun ve derlenmiş arayüz.
 
-import express from 'express';
-import { createServer } from 'node:http';
+import { parseCookie } from 'cookie';
+import express, { Request, Response } from 'express';
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server, Socket } from 'socket.io';
 import { RuleError, Variant } from '../src/engine';
-import { Action, Room, RoomError, act, createRoom, getRoom, joinRoom, sit, stand, startGame, viewFor } from './rooms';
+import { AuthError, SESSION_COOKIE, login, publicUser, register } from './auth';
+import {
+  Action,
+  Room,
+  RoomError,
+  act,
+  createRoom,
+  gameRecord,
+  getRoom,
+  joinRoom,
+  leaveRoom,
+  setHands,
+  setReady,
+  sit,
+  stand,
+  viewFor,
+} from './rooms';
+import { computeStats } from './stats';
+import { Store, User, openStore } from './store';
+
+const store: Store = await openStore();
 
 const app = express();
+app.use(express.json());
 const http = createServer(app);
-const io = new Server(http, { cors: { origin: '*' } });
+const io = new Server(http);
+
+const secure = process.env.NODE_ENV === 'production' || !!process.env.RENDER;
+const cookieOpts = { httpOnly: true, sameSite: 'lax' as const, secure, maxAge: 1000 * 60 * 60 * 24 * 180, path: '/' };
+
+async function userFromCookie(header: string | undefined): Promise<User | null> {
+  const token = header ? parseCookie(header)[SESSION_COOKIE] : undefined;
+  return token ? store.getSessionUser(token) : null;
+}
+
+function apiError(res: Response, e: unknown) {
+  if (e instanceof AuthError) res.status(400).json({ error: e.message });
+  else {
+    console.error(e);
+    res.status(500).json({ error: 'Sunucu hatası' });
+  }
+}
+
+// ---------- API ----------
+
+app.post('/api/register', async (req: Request, res: Response) => {
+  try {
+    const { user, token } = await register(store, req.body?.username, req.body?.password);
+    res.cookie(SESSION_COOKIE, token, cookieOpts).json({ user: publicUser(user) });
+  } catch (e) {
+    apiError(res, e);
+  }
+});
+
+app.post('/api/login', async (req: Request, res: Response) => {
+  try {
+    const { user, token } = await login(store, req.body?.username, req.body?.password);
+    res.cookie(SESSION_COOKIE, token, cookieOpts).json({ user: publicUser(user) });
+  } catch (e) {
+    apiError(res, e);
+  }
+});
+
+app.post('/api/logout', async (req: Request, res: Response) => {
+  const token = req.headers.cookie ? parseCookie(req.headers.cookie)[SESSION_COOKIE] : undefined;
+  if (token) await store.deleteSession(token);
+  res.clearCookie(SESSION_COOKIE, { path: '/' }).json({ ok: true });
+});
+
+app.get('/api/me', async (req: Request, res: Response) => {
+  const user = await userFromCookie(req.headers.cookie);
+  res.json({ user: user ? publicUser(user) : null });
+});
+
+app.get('/api/games', async (req: Request, res: Response) => {
+  if (!(await userFromCookie(req.headers.cookie))) return void res.status(401).json({ error: 'Giriş yap' });
+  const games = await store.listGames();
+  res.json({ games: games.slice(0, 200), stats: computeStats(games) });
+});
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 if (existsSync(dist)) {
@@ -19,30 +95,32 @@ if (existsSync(dist)) {
   app.get('*', (_req, res) => res.sendFile(join(dist, 'index.html')));
 }
 
+// ---------- Canlı oyun ----------
+
 type Ack = (res: { ok: true; code?: string } | { ok: false; error: string }) => void;
 
 interface Session {
-  playerId: string;
+  user: User;
   code: string | null;
 }
 
-function cleanName(name: unknown): string {
-  return String(name ?? '').trim().slice(0, 20) || 'İsimsiz';
-}
+io.use(async (socket, next) => {
+  const user = await userFromCookie(socket.handshake.headers.cookie);
+  if (!user) return next(new Error('Giriş yapmalısın'));
+  (socket.data as Session) = { user, code: null };
+  next();
+});
 
 /** Odadaki herkese kendi görünümünü gönderir. */
 async function broadcast(room: Room) {
   const sockets = await io.in(room.code).fetchSockets();
-  for (const s of sockets) {
-    const pid = (s.data as Session).playerId;
-    s.emit('room:state', viewFor(room, pid));
-  }
+  for (const s of sockets) s.emit('room:state', viewFor(room, (s.data as Session).user.id));
 }
 
-function handle(socket: Socket, ack: Ack | undefined, fn: () => Room | void) {
+async function handle(ack: Ack | undefined, fn: () => Promise<Room | void> | Room | void) {
   try {
-    const room = fn();
-    if (room) void broadcast(room);
+    const room = await fn();
+    if (room) await broadcast(room);
     ack?.({ ok: true, code: room?.code });
   } catch (e) {
     if (e instanceof RoomError || e instanceof RuleError) ack?.({ ok: false, error: e.message });
@@ -53,53 +131,73 @@ function handle(socket: Socket, ack: Ack | undefined, fn: () => Room | void) {
   }
 }
 
-io.on('connection', (socket) => {
-  const session: Session = { playerId: String(socket.handshake.auth?.playerId ?? socket.id).slice(0, 64), code: null };
-  socket.data = session;
+async function saveIfFinished(room: Room, finished: boolean) {
+  if (!finished) return;
+  try {
+    await store.saveGame(gameRecord(room, randomUUID()));
+  } catch (e) {
+    console.error('Oyun kaydedilemedi', e);
+  }
+}
 
-  const enter = (room: Room, name: string) => {
-    joinRoom(room, { id: session.playerId, name, connected: true });
+io.on('connection', (socket: Socket) => {
+  const session = socket.data as Session;
+  const me = () => ({ id: session.user.id, name: session.user.username, connected: true });
+
+  const leaveCurrent = async () => {
+    if (!session.code) return;
+    const code = session.code;
+    session.code = null;
+    await socket.leave(code);
+    try {
+      const room = getRoom(code);
+      leaveRoom(room, session.user.id);
+      await broadcast(room);
+    } catch {
+      /* oda yok */
+    }
+  };
+
+  const enter = async (room: Room) => {
+    if (session.code && session.code !== room.code) await leaveCurrent();
+    joinRoom(room, me());
     session.code = room.code;
-    void socket.join(room.code);
+    await socket.join(room.code);
     return room;
   };
 
-  socket.on('room:create', (p: { name: string; variant: Variant; handsTotal: number }, ack: Ack) =>
-    handle(socket, ack, () => {
-      const room = createRoom({ id: session.playerId, name: cleanName(p?.name), connected: true }, p?.variant, p?.handsTotal);
-      return enter(room, cleanName(p?.name));
-    }),
+  socket.on('room:create', (p: { variant: Variant }, ack: Ack) =>
+    handle(ack, () => enter(createRoom(me(), p?.variant))),
   );
 
-  socket.on('room:join', (p: { code: string; name: string }, ack: Ack) =>
-    handle(socket, ack, () => enter(getRoom(String(p?.code ?? '')), cleanName(p?.name))),
+  socket.on('room:join', (p: { code: string }, ack: Ack) =>
+    handle(ack, () => enter(getRoom(String(p?.code ?? '').trim()))),
   );
 
-  const inRoom = (fn: (room: Room) => void) => () => {
+  socket.on('room:leave', (_p: unknown, ack: Ack) => handle(ack, leaveCurrent));
+
+  const inRoom = (fn: (room: Room) => unknown) => async () => {
     if (!session.code) throw new RoomError('Odada değilsin');
     const room = getRoom(session.code);
-    fn(room);
+    await fn(room);
     return room;
   };
 
-  socket.on('room:sit', (p: { seat: number }, ack: Ack) =>
-    handle(socket, ack, inRoom((r) => sit(r, session.playerId, Number(p?.seat)))),
-  );
-  socket.on('room:stand', (_p: unknown, ack: Ack) => handle(socket, ack, inRoom((r) => stand(r, session.playerId))));
-  socket.on('game:start', (_p: unknown, ack: Ack) =>
-    handle(socket, ack, inRoom((r) => startGame(r, session.playerId))),
+  socket.on('room:sit', (p: { seat: number }, ack: Ack) => handle(ack, inRoom((r) => sit(r, session.user.id, Number(p?.seat)))));
+  socket.on('room:stand', (_p: unknown, ack: Ack) => handle(ack, inRoom((r) => stand(r, session.user.id))));
+  socket.on('room:hands', (p: { hands: number }, ack: Ack) => handle(ack, inRoom((r) => setHands(r, session.user.id, p?.hands))));
+  socket.on('room:ready', (p: { ready: boolean }, ack: Ack) =>
+    handle(ack, inRoom((r) => setReady(r, session.user.id, !!p?.ready))),
   );
   socket.on('game:action', (a: Action, ack: Ack) =>
-    handle(socket, ack, inRoom((r) => {
-      act(r, session.playerId, a);
-    })),
+    handle(ack, inRoom((r) => saveIfFinished(r, act(r, session.user.id, a)))),
   );
 
   socket.on('disconnect', () => {
     if (!session.code) return;
     try {
       const room = getRoom(session.code);
-      const p = room.players.get(session.playerId);
+      const p = room.players.get(session.user.id);
       if (p) p.connected = false;
       void broadcast(room);
     } catch {

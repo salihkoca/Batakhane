@@ -4,7 +4,7 @@ import type { Card, Suit } from '../../src/cards';
 import { cardName, sameCard, sortHand, SUIT_NAMES } from '../../src/cards';
 import { SPECIAL_NAMES, VARIANT_NAMES, VARIANTS } from '../../src/engine';
 import { CardBack, CardView, SUIT_SYMBOL } from './CardView';
-import type { Run } from './Lobby';
+import type { Run } from './socket';
 
 const POSITIONS: Record<number, string[]> = {
   3: ['bottom', 'right', 'left'],
@@ -18,7 +18,7 @@ interface Banner {
   kind: string;
 }
 
-export function Table({ view, run }: { view: RoomView; run: Run }) {
+export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeave: () => void }) {
   const g = view.game!;
   const cfg = VARIANTS[view.variant];
   const n = view.seats.length;
@@ -258,7 +258,7 @@ export function Table({ view, run }: { view: RoomView; run: Run }) {
         </div>
       )}
 
-      {view.finished && view.standings && <FinalBoard view={view} run={run} />}
+      {view.finished && view.standings && <FinalBoard view={view} run={run} onLeave={onLeave} />}
     </div>
   );
 }
@@ -391,7 +391,7 @@ function Scoreboard({ view, name }: { view: RoomView; name: (s: number) => strin
   );
 }
 
-function FinalBoard({ view, run }: { view: RoomView; run: Run }) {
+function FinalBoard({ view, run, onLeave }: { view: RoomView; run: Run; onLeave: () => void }) {
   const rows = view.standings!;
   return (
     <div className="overlay">
@@ -421,13 +421,17 @@ function FinalBoard({ view, run }: { view: RoomView; run: Run }) {
             ))}
           </tbody>
         </table>
-        {view.me === view.hostId ? (
-          <button className="primary" onClick={() => run('game:start')}>
-            Rövanş
+        {view.mySeat >= 0 && (
+          <button className="primary" onClick={() => run('room:ready', { ready: !view.seats[view.mySeat].ready })}>
+            {view.seats[view.mySeat].ready ? 'Hazırım (geri al)' : 'Rövanş için Hazır'}
           </button>
-        ) : (
-          <p className="hint">Rövanşı oda sahibi başlatır.</p>
         )}
+        <p className="hint">
+          Rövanş herkes hazır deyince başlar. Hazır: {view.seats.filter((s) => s.ready).map((s) => s.name).join(', ') || 'henüz kimse'}
+        </p>
+        <button className="link" onClick={() => onLeave()}>
+          Odadan çık
+        </button>
       </div>
     </div>
   );

@@ -25,9 +25,9 @@ export const VARIANTS: Record<Variant, VariantConfig> = {
 };
 
 export const VARIANT_NAMES: Record<Variant, string> = {
-  gommeli: 'Gömmeli Batak',
+  gommeli: 'Ağır Gömmeli',
   kozmaca: 'Koz Maça',
-  esli: 'Eşli Batak',
+  esli: 'Eşli ya',
 };
 
 export type Phase = 'bidding' | 'burying' | 'trump' | 'playing' | 'done' | 'redeal';

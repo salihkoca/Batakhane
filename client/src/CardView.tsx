@@ -46,7 +46,7 @@ export function CardView({
   return (
     <button className={cls.join(' ')} onClick={onClick} disabled={disabled || !onClick} type="button" style={style}>
       {corner('tl')}
-      <span className="center">
+      <span className="card-center">
         {face ? (
           <span className="face-art">
             <span className="glyph">{FACE_GLYPH[card.rank]}</span>
@@ -74,6 +74,7 @@ export function CardBackView({ small, style }: { small?: boolean; style?: CSSPro
 
 /** Rakibin kapalı eli: küçük yelpaze ve kart sayısı. */
 export function CardBack({ count }: { count: number }) {
+  if (count === 0) return null;
   const shown = Math.min(count, 5);
   return (
     <div className="backs" title={`${count} kart`}>

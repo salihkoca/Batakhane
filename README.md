@@ -6,14 +6,17 @@ Vale ile el alana **"Bacağa İş Yazdı ya"**, kızı atıp eli alamayana **"K�
 
 ## Nasıl oynanır
 
-1. Siteye gir, adını yaz, oyunu ve el sayısını seçip **Oda aç**.
-2. **Davet linkini kopyala** ve arkadaşlarına gönder (ya da 4 harfli oda kodunu söyle).
-3. Herkes oturunca oda sahibi **Oyunu başlat**'a basar.
+1. Siteye gir, **Kayıt ol** ile kullanıcı adı ve şifre oluştur.
+2. **MENÜ → Batak mıdır ?** ile oyunu seç: Ağır Gömmeli, Koz Maça ya da Eşli ya.
+3. **Oyuna Gel**'e bas, çıkan 4 harfli kodu arkadaşlarına gönder.
+4. Arkadaşların aynı oyunun sayfasında **Kodu gir ag** kısmına kodu yazar.
+5. Masadaki herkes **Hazır** deyince oyun başlar.
+6. Biten oyunlar **Yaz Bozcu Gel** sayfasına yazılır: geçmiş skorlar ve her oyun için galibiyet, lakap, özel kart sayıları. Eşli ya'da eşlerin galibiyetleri ayrıca gösterilir.
 
 ## Tek bilgisayarda denemek
 
-Her tarayıcı sekmesi ayrı bir oyuncudur. Bir sekmede oda aç, davet linkini kopyala,
-yeni sekmelere yapıştırıp farklı isimlerle katıl.
+Aynı tarayıcıdaki sekmeler aynı hesabı kullanır. Birkaç oyuncuyla denemek için farklı tarayıcılar
+ya da gizli pencere kullan, her birinde ayrı bir hesapla giriş yap.
 
 ## Geliştirme
 
@@ -28,11 +31,19 @@ npm run typecheck
 - `server/`: Socket.IO sunucusu ve oda yönetimi (kimse başkasının kartını göremez)
 - `client/`: React arayüzü
 
-## Yayına alma (Render, ücretsiz)
+## Yayına alma (Render + Neon, ikisi de ücretsiz)
 
-1. [render.com](https://render.com)'da GitHub hesabınla giriş yap.
-2. **New → Blueprint** seç, bu repoyu bağla. `render.yaml` ayarları otomatik okur.
-3. Bitince `https://batakhane-xxxx.onrender.com` gibi bir adres verir. Arkadaşlarına bu linki gönder.
+Kullanıcılar ve skorlar kalıcı bir veritabanında durur. Render'ın ücretsiz sunucusu yeniden başlayınca
+dosyaları siler, bu yüzden veritabanı için Neon kullanıyoruz.
+
+1. [neon.tech](https://neon.tech)'te ücretsiz hesap aç, yeni proje oluştur.
+   **Connection string**'i kopyala (`postgresql://...` ile başlar).
+2. [render.com](https://render.com)'da GitHub ile giriş yap, **New → Blueprint** seç, bu repoyu bağla.
+3. Render `DATABASE_URL` isteyecek: Neon'dan kopyaladığın adresi yapıştır, **Apply**'a bas.
+4. Bitince `https://batakhane-xxxx.onrender.com` gibi bir adres verir. Arkadaşlarına bu linki gönder.
+
+Tablolar ilk açılışta kendiliğinden oluşur. `DATABASE_URL` verilmezse veriler `data/batakhane.json`
+dosyasına yazılır (sadece kendi bilgisayarında denemek için).
 
 Not: Ücretsiz planda site 15 dakika boş kalınca uyur, ilk açılış 30-60 saniye sürebilir.
-Odalar şimdilik bellekte tutulur; sunucu yeniden başlarsa süren oyunlar sıfırlanır.
+Süren oyunlar bellekte tutulur; sunucu yeniden başlarsa yarım kalan oyun silinir, bitmiş oyunlar kalır.

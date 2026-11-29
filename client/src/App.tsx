@@ -1,61 +1,88 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { RoomView } from '../../server/rooms';
 import type { Variant } from '../../src/engine';
-import { VARIANT_NAMES, VARIANTS } from '../../src/engine';
-import { emit, saveName, savedName, socket } from './socket';
+import { VARIANTS } from '../../src/engine';
+import { AuthPage } from './Auth';
 import { Lobby } from './Lobby';
+import { Menu, Page } from './Menu';
+import { BatakPage, HomePage, ScoresPage, VariantPage } from './Pages';
+import { api, emit, Me, socket } from './socket';
 import { Table } from './Table';
 
-function codeFromUrl(): string {
-  return new URLSearchParams(location.search).get('oda')?.toUpperCase() ?? '';
+// Basit adres yönlendirmesi: #/  #/batak  #/batak/kozmaca  #/skor  #/oda/ABCD
+type Route =
+  | { name: 'home' }
+  | { name: 'batak' }
+  | { name: 'variant'; variant: Variant }
+  | { name: 'scores' }
+  | { name: 'room'; code: string };
+
+function parseRoute(): Route {
+  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  if (parts[0] === 'batak' && parts[1] && parts[1] in VARIANTS) return { name: 'variant', variant: parts[1] as Variant };
+  if (parts[0] === 'batak') return { name: 'batak' };
+  if (parts[0] === 'skor') return { name: 'scores' };
+  if (parts[0] === 'oda' && parts[1]) return { name: 'room', code: decodeURIComponent(parts[1]).toLocaleUpperCase('tr') };
+  return { name: 'home' };
 }
 
 export function App() {
+  const [me, setMe] = useState<Me | null | undefined>(undefined);
+  const [route, setRoute] = useState<Route>(parseRoute);
   const [view, setView] = useState<RoomView | null>(null);
-  const [name, setName] = useState(savedName());
-  const [code, setCode] = useState(codeFromUrl());
-  const [variant, setVariant] = useState<Variant>('gommeli');
-  const [hands, setHands] = useState(12);
   const [error, setError] = useState('');
-  const [connected, setConnected] = useState(socket.connected);
+  const [connected, setConnected] = useState(false);
+
+  const go = useCallback((hash: string) => {
+    setError('');
+    if (location.hash === hash) setRoute(parseRoute());
+    else location.hash = hash;
+  }, []);
 
   useEffect(() => {
-    const onState = (v: RoomView) => {
-      setView(v);
-      try {
-        sessionStorage.setItem('batakhane.joined', v.code);
-      } catch {
-        /* yok say */
-      }
-      const url = new URL(location.href);
-      url.searchParams.set('oda', v.code);
-      history.replaceState(null, '', url);
-    };
-    const onConnect = () => {
-      setConnected(true);
-      // Bağlantı koparsa ya da sayfa yenilenirse, bu sekme daha önce girdiği odaya geri döner.
-      // Davet linkiyle yeni açılan sekme ise önce adını sorar.
-      const c = codeFromUrl();
-      const n = savedName();
-      let joined = '';
-      try {
-        joined = sessionStorage.getItem('batakhane.joined') ?? '';
-      } catch {
-        /* yok say */
-      }
-      if (c && n && joined === c) void emit('room:join', { code: c, name: n });
-    };
+    api.me().then(setMe, () => setMe(null));
+    const onHash = () => setRoute(parseRoute());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  // Giriş yapınca canlı bağlantıyı aç
+  useEffect(() => {
+    if (!me) return;
+    const onState = (v: RoomView) => setView(v);
+    const onConnect = () => setConnected(true);
     const onDisconnect = () => setConnected(false);
     socket.on('room:state', onState);
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
-    if (socket.connected) onConnect();
+    socket.connect();
     return () => {
       socket.off('room:state', onState);
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
+      socket.disconnect();
     };
-  }, []);
+  }, [me]);
+
+  // Oda adresindeysek (davet linki, sayfa yenileme ya da bağlantı kopması) odaya gir
+  useEffect(() => {
+    if (!me || !connected || route.name !== 'room') return;
+    if (view?.code === route.code) return;
+    void emit('room:join', { code: route.code }).then((res) => {
+      if (!res.ok) {
+        setError(res.error);
+        setView(null);
+      }
+    });
+  }, [me, connected, route, view?.code]);
+
+  // Oda dışına çıkınca odadan ayrıl
+  useEffect(() => {
+    if (route.name !== 'room' && view) {
+      void emit('room:leave');
+      setView(null);
+    }
+  }, [route.name]);
 
   const run = async (event: string, payload?: unknown) => {
     setError('');
@@ -64,67 +91,76 @@ export function App() {
     return res;
   };
 
-  const needName = () => {
-    if (!name.trim()) {
-      setError('Önce adını yaz');
-      return true;
-    }
-    saveName(name.trim());
-    return false;
+  const createRoom = async (variant: Variant) => {
+    const res = await run('room:create', { variant });
+    if (res.ok && res.code) go(`#/oda/${res.code}`);
   };
 
-  if (!view) {
-    return (
-      <div className="home">
-        <h1>Batakhane</h1>
-        <p className="tagline">Gömmeli, koz maça, eşli batak. Kink kim, Gavaşlayan kim, masada belli olur.</p>
-        {!connected && <p className="warn">Sunucuya bağlanılıyor...</p>}
-        <label>
-          Adın
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={20} placeholder="ör. Salih" />
-        </label>
+  const joinRoom = async (code: string) => {
+    const res = await run('room:join', { code });
+    if (res.ok && res.code) go(`#/oda/${res.code}`);
+  };
 
-        <div className="panels">
-          <section className="panel">
-            <h2>Odaya katıl</h2>
-            <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={4} placeholder="Oda kodu" />
-            <button
-              onClick={() => !needName() && run('room:join', { code, name: name.trim() })}
-              disabled={code.length !== 4}
-            >
-              Katıl
-            </button>
-          </section>
+  const leave = () => {
+    void emit('room:leave');
+    setView(null);
+    go(view ? `#/batak/${view.variant}` : '#/batak');
+  };
 
-          <section className="panel">
-            <h2>Yeni oda aç</h2>
-            <div className="variants">
-              {(Object.keys(VARIANTS) as Variant[]).map((v) => (
-                <label key={v} className={variant === v ? 'chip on' : 'chip'}>
-                  <input type="radio" checked={variant === v} onChange={() => setVariant(v)} />
-                  {VARIANT_NAMES[v]} <small>({VARIANTS[v].players} kişi)</small>
-                </label>
-              ))}
-            </div>
-            <label>
-              El sayısı
-              <input type="number" min={1} max={60} value={hands} onChange={(e) => setHands(Number(e.target.value))} />
-            </label>
-            <button onClick={() => !needName() && run('room:create', { name: name.trim(), variant, handsTotal: hands })}>
-              Oda aç
+  const logout = async () => {
+    await api.logout().catch(() => undefined);
+    setView(null);
+    setMe(null);
+    location.hash = '#/';
+  };
+
+  if (me === undefined) return <div className="splash">♠</div>;
+  if (me === null) return <AuthPage onLogin={setMe} />;
+
+  const menuPage: Page | null =
+    route.name === 'home' ? 'home' : route.name === 'scores' ? 'scores' : route.name === 'room' ? null : 'batak';
+  const inGame = route.name === 'room' && view?.started;
+
+  let content: JSX.Element;
+  switch (route.name) {
+    case 'home':
+      content = <HomePage me={me} go={go} />;
+      break;
+    case 'batak':
+      content = <BatakPage go={go} />;
+      break;
+    case 'variant':
+      content = (
+        <VariantPage variant={route.variant} onCreate={() => createRoom(route.variant)} onJoin={joinRoom} error={error} go={go} />
+      );
+      break;
+    case 'scores':
+      content = <ScoresPage me={me} />;
+      break;
+    case 'room':
+      content = !view ? (
+        <div className="page">
+          <p className="hint center">{error ? error : 'Odaya bağlanılıyor...'}</p>
+          {error && (
+            <button className="big" onClick={() => go('#/batak')}>
+              Batak mıdır ?
             </button>
-          </section>
+          )}
         </div>
-        {error && <p className="error">{error}</p>}
-      </div>
-    );
+      ) : view.started ? (
+        <Table view={view} run={run} onLeave={leave} />
+      ) : (
+        <Lobby view={view} run={run} onLeave={leave} />
+      );
+      break;
   }
 
   return (
-    <div className="app">
-      {!connected && <div className="banner warn">Bağlantı koptu, yeniden bağlanılıyor...</div>}
-      {view.started ? <Table view={view} run={run} /> : <Lobby view={view} run={run} />}
-      {error && (
+    <div className={`app ${inGame ? 'in-game' : 'shell'}`}>
+      {!connected && <div className="banner warn">Sunucuya bağlanılıyor...</div>}
+      {content}
+      <Menu current={menuPage} username={me.username} onNavigate={(p) => go(p === 'home' ? '#/' : p === 'batak' ? '#/batak' : '#/skor')} onLogout={logout} />
+      {error && route.name !== 'variant' && view && (
         <div className="toast error" onClick={() => setError('')}>
           {error}
         </div>

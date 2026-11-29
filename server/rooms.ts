@@ -17,6 +17,7 @@ import {
   playCard,
 } from '../src/engine';
 import { HandResult, MatchState, StandingRow, advance, createMatch, standings } from '../src/match';
+import type { GameRecord } from './store';
 
 export interface Player {
   id: string;
@@ -36,8 +37,9 @@ export interface Room {
   lastTrick: Trick | null;
   /** Bu oyunda şimdiye kadar çıkan özel kartlar (tüm eller). */
   specialLog: (SpecialEvent & { handNo: number })[];
-  /** Oyun bitince istatistik kaydı için çağrılır. */
   finishedAt: number | null;
+  /** "Hazır" diyen oyuncular. Masadaki herkes hazır olunca oyun başlar. */
+  ready: Set<string>;
 }
 
 export type Action =
@@ -49,6 +51,12 @@ export type Action =
 export class RoomError extends Error {}
 
 const rooms = new Map<string, Room>();
+
+function clampHands(n: unknown): number {
+  return Math.max(1, Math.min(60, Math.floor(Number(n)) || 12));
+}
+
+const running = (room: Room) => !!room.match && !room.finishedAt;
 
 function newCode(): string {
   const letters = 'ABCDEFGHJKLMNPRSTUVYZ';
@@ -65,9 +73,9 @@ export function getRoom(code: string): Room {
   return r;
 }
 
-export function createRoom(host: Player, variant: Variant, handsTotal: number): Room {
+export function createRoom(host: Player, variant: Variant, handsTotal = 12): Room {
   if (!VARIANTS[variant]) throw new RoomError('Bilinmeyen oyun');
-  const hands = Math.max(1, Math.min(60, Math.floor(handsTotal) || 12));
+  const hands = clampHands(handsTotal);
   const room: Room = {
     code: newCode(),
     variant,
@@ -79,6 +87,7 @@ export function createRoom(host: Player, variant: Variant, handsTotal: number): 
     lastTrick: null,
     specialLog: [],
     finishedAt: null,
+    ready: new Set(),
   };
   room.seats[0] = host.id;
   rooms.set(room.code, room);
@@ -106,23 +115,63 @@ export function sit(room: Room, playerId: string, seat: number): void {
   const old = room.seats.indexOf(playerId);
   if (old >= 0) room.seats[old] = null;
   room.seats[seat] = playerId;
+  room.ready.delete(playerId);
 }
 
 export function stand(room: Room, playerId: string): void {
   if (room.match && !room.finishedAt) throw new RoomError('Oyun sürerken kalkılamaz');
   const old = room.seats.indexOf(playerId);
   if (old >= 0) room.seats[old] = null;
+  room.ready.delete(playerId);
 }
 
-export function startGame(room: Room, playerId: string): void {
-  if (playerId !== room.hostId) throw new RoomError('Oyunu sadece oda sahibi başlatabilir');
-  if (room.match && !room.finishedAt) throw new RoomError('Oyun zaten sürüyor');
+/** Odadan çıkar. Oyun sürerken masadaki oyuncu sadece "bağlı değil" olur, koltuğu korunur. */
+export function leaveRoom(room: Room, playerId: string): void {
+  const p = room.players.get(playerId);
+  if (!p) return;
+  if (running(room) && room.seats.includes(playerId)) {
+    p.connected = false;
+    return;
+  }
+  room.players.delete(playerId);
+  room.ready.delete(playerId);
+  const seat = room.seats.indexOf(playerId);
+  if (seat >= 0) room.seats[seat] = null;
+  if (room.players.size === 0) {
+    rooms.delete(room.code);
+    return;
+  }
+  if (room.hostId === playerId) room.hostId = room.players.keys().next().value!;
+}
+
+export function setHands(room: Room, playerId: string, hands: unknown): void {
+  if (playerId !== room.hostId) throw new RoomError('El sayısını sadece odayı açan değiştirebilir');
+  if (running(room)) throw new RoomError('Oyun sürerken değiştirilemez');
+  room.handsTotal = clampHands(hands);
+}
+
+/** Hazır / hazır değil. Masadaki herkes hazır olunca oyun başlar; başladıysa true döner. */
+export function setReady(room: Room, playerId: string, ready: boolean): boolean {
+  if (running(room)) throw new RoomError('Oyun zaten sürüyor');
+  if (!room.seats.includes(playerId)) throw new RoomError('Önce masaya otur');
+  if (ready) room.ready.add(playerId);
+  else room.ready.delete(playerId);
+  if (room.seats.every((id) => id !== null && room.ready.has(id))) {
+    startGame(room);
+    return true;
+  }
+  return false;
+}
+
+export function startGame(room: Room): void {
+  if (running(room)) throw new RoomError('Oyun zaten sürüyor');
   if (room.seats.some((s) => s === null)) throw new RoomError('Bütün koltuklar dolmalı');
   const names = room.seats.map((id) => room.players.get(id!)!.name);
   room.match = createMatch(room.variant, names, room.handsTotal);
   room.lastTrick = null;
   room.specialLog = [];
   room.finishedAt = null;
+  room.ready.clear();
 }
 
 /** Oyuncunun hamlesini uygular. Oyun bitince true döner. */
@@ -163,6 +212,30 @@ export function act(room: Room, playerId: string, action: Action): boolean {
   return false;
 }
 
+/** Biten oyunun kalıcı kaydı. */
+export function gameRecord(room: Room, id: string): GameRecord {
+  const m = room.match!;
+  const teams = VARIANTS[room.variant].teams;
+  return {
+    id,
+    variant: room.variant,
+    playedAt: room.finishedAt ?? Date.now(),
+    hands: m.results.length,
+    players: standings(m).map((r) => ({
+      userId: room.seats[r.player]!,
+      username: r.name,
+      seat: r.player,
+      total: r.total,
+      rank: r.rank,
+      title: r.title,
+      team: teams ? (r.player % 2 === 0 ? 'A' : 'B') : null,
+      tricks: r.tricks,
+      bacagaIsYazdi: r.bacagaIsYazdi,
+      kiziniSiktirdi: r.kiziniSiktirdi,
+    })),
+  };
+}
+
 // ---------- Oyuncuya özel görünüm (başkalarının kartları gizli) ----------
 
 export interface SeatView {
@@ -170,6 +243,7 @@ export interface SeatView {
   playerId: string | null;
   name: string | null;
   connected: boolean;
+  ready: boolean;
   cardCount: number;
   bid: Bid | null;
   tricksWon: number;
@@ -227,6 +301,7 @@ export function viewFor(room: Room, playerId: string): RoomView {
         playerId: id,
         name: p?.name ?? null,
         connected: p?.connected ?? false,
+        ready: id ? room.ready.has(id) : false,
         cardCount: h ? h.hands[seat].length : 0,
         bid: h ? h.bids[seat] : null,
         tricksWon: h ? h.tricksWon[seat] : 0,
