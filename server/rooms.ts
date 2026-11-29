@@ -1,0 +1,264 @@
+// Oda yönetimi: oyuncular, koltuklar, oyun durumu ve her oyuncuya özel görünüm.
+// Socket bağımlılığı yoktur, böylece test edilebilir.
+
+import { Card, Suit } from '../src/cards';
+import {
+  Bid,
+  HandState,
+  Phase,
+  SpecialEvent,
+  Trick,
+  VARIANTS,
+  Variant,
+  bury,
+  chooseTrump,
+  legalPlays,
+  placeBid,
+  playCard,
+} from '../src/engine';
+import { HandResult, MatchState, StandingRow, advance, createMatch, standings } from '../src/match';
+
+export interface Player {
+  id: string;
+  name: string;
+  connected: boolean;
+}
+
+export interface Room {
+  code: string;
+  variant: Variant;
+  handsTotal: number;
+  hostId: string;
+  players: Map<string, Player>;
+  seats: (string | null)[];
+  match: MatchState | null;
+  /** Son tamamlanan el (sonraki ele geçilince de ekranda gösterilir). */
+  lastTrick: Trick | null;
+  /** Bu oyunda şimdiye kadar çıkan özel kartlar (tüm eller). */
+  specialLog: (SpecialEvent & { handNo: number })[];
+  /** Oyun bitince istatistik kaydı için çağrılır. */
+  finishedAt: number | null;
+}
+
+export type Action =
+  | { type: 'bid'; bid: Bid }
+  | { type: 'bury'; cards: Card[] }
+  | { type: 'trump'; suit: Suit }
+  | { type: 'play'; card: Card };
+
+export class RoomError extends Error {}
+
+const rooms = new Map<string, Room>();
+
+function newCode(): string {
+  const letters = 'ABCDEFGHJKLMNPRSTUVYZ';
+  for (;;) {
+    let c = '';
+    for (let i = 0; i < 4; i++) c += letters[Math.floor(Math.random() * letters.length)];
+    if (!rooms.has(c)) return c;
+  }
+}
+
+export function getRoom(code: string): Room {
+  const r = rooms.get(code.toUpperCase());
+  if (!r) throw new RoomError('Oda bulunamadı');
+  return r;
+}
+
+export function createRoom(host: Player, variant: Variant, handsTotal: number): Room {
+  if (!VARIANTS[variant]) throw new RoomError('Bilinmeyen oyun');
+  const hands = Math.max(1, Math.min(60, Math.floor(handsTotal) || 12));
+  const room: Room = {
+    code: newCode(),
+    variant,
+    handsTotal: hands,
+    hostId: host.id,
+    players: new Map([[host.id, host]]),
+    seats: Array(VARIANTS[variant].players).fill(null),
+    match: null,
+    lastTrick: null,
+    specialLog: [],
+    finishedAt: null,
+  };
+  room.seats[0] = host.id;
+  rooms.set(room.code, room);
+  return room;
+}
+
+export function joinRoom(room: Room, player: Player): void {
+  const existing = room.players.get(player.id);
+  if (existing) {
+    existing.connected = true;
+    existing.name = player.name || existing.name;
+    return;
+  }
+  room.players.set(player.id, player);
+  if (!room.match) {
+    const free = room.seats.indexOf(null);
+    if (free >= 0) room.seats[free] = player.id;
+  }
+}
+
+export function sit(room: Room, playerId: string, seat: number): void {
+  if (room.match && !room.finishedAt) throw new RoomError('Oyun sürerken yer değiştirilemez');
+  if (seat < 0 || seat >= room.seats.length) throw new RoomError('Geçersiz koltuk');
+  if (room.seats[seat] && room.seats[seat] !== playerId) throw new RoomError('Koltuk dolu');
+  const old = room.seats.indexOf(playerId);
+  if (old >= 0) room.seats[old] = null;
+  room.seats[seat] = playerId;
+}
+
+export function stand(room: Room, playerId: string): void {
+  if (room.match && !room.finishedAt) throw new RoomError('Oyun sürerken kalkılamaz');
+  const old = room.seats.indexOf(playerId);
+  if (old >= 0) room.seats[old] = null;
+}
+
+export function startGame(room: Room, playerId: string): void {
+  if (playerId !== room.hostId) throw new RoomError('Oyunu sadece oda sahibi başlatabilir');
+  if (room.match && !room.finishedAt) throw new RoomError('Oyun zaten sürüyor');
+  if (room.seats.some((s) => s === null)) throw new RoomError('Bütün koltuklar dolmalı');
+  const names = room.seats.map((id) => room.players.get(id!)!.name);
+  room.match = createMatch(room.variant, names, room.handsTotal);
+  room.lastTrick = null;
+  room.specialLog = [];
+  room.finishedAt = null;
+}
+
+/** Oyuncunun hamlesini uygular. Oyun bitince true döner. */
+export function act(room: Room, playerId: string, action: Action): boolean {
+  const m = room.match;
+  if (!m || room.finishedAt) throw new RoomError('Oyun başlamadı');
+  const seat = room.seats.indexOf(playerId);
+  if (seat < 0) throw new RoomError('Masada değilsin');
+
+  let h: HandState = m.hand;
+  switch (action.type) {
+    case 'bid':
+      h = placeBid(h, seat, action.bid);
+      break;
+    case 'bury':
+      h = bury(h, seat, action.cards);
+      break;
+    case 'trump':
+      h = chooseTrump(h, seat, action.suit);
+      break;
+    case 'play': {
+      const before = h.tricks.length;
+      h = playCard(h, seat, action.card);
+      if (h.tricks.length > before) {
+        room.lastTrick = h.tricks[h.tricks.length - 1];
+        for (const e of h.specials.slice(m.hand.specials.length)) room.specialLog.push({ ...e, handNo: m.handNo });
+      }
+      break;
+    }
+    default:
+      throw new RoomError('Bilinmeyen hamle');
+  }
+  room.match = advance(m, h);
+  if (room.match.finished) {
+    room.finishedAt = Date.now();
+    return true;
+  }
+  return false;
+}
+
+// ---------- Oyuncuya özel görünüm (başkalarının kartları gizli) ----------
+
+export interface SeatView {
+  seat: number;
+  playerId: string | null;
+  name: string | null;
+  connected: boolean;
+  cardCount: number;
+  bid: Bid | null;
+  tricksWon: number;
+  total: number;
+}
+
+export interface RoomView {
+  code: string;
+  variant: Variant;
+  handsTotal: number;
+  hostId: string;
+  me: string;
+  mySeat: number;
+  spectators: string[];
+  seats: SeatView[];
+  started: boolean;
+  finished: boolean;
+  game: null | {
+    handNo: number;
+    dealer: number;
+    phase: Phase;
+    turn: number;
+    trump: Suit | null;
+    trumpBroken: boolean;
+    highBid: number | null;
+    bidder: number | null;
+    currentTrick: Trick | null;
+    lastTrick: Trick | null;
+    myHand: Card[];
+    legal: Card[];
+    buried: Card[];
+    results: HandResult[];
+    specials: (SpecialEvent & { handNo: number })[];
+  };
+  standings: StandingRow[] | null;
+}
+
+export function viewFor(room: Room, playerId: string): RoomView {
+  const m = room.match;
+  const h = m?.hand;
+  const mySeat = room.seats.indexOf(playerId);
+  const seated = new Set(room.seats.filter(Boolean));
+  return {
+    code: room.code,
+    variant: room.variant,
+    handsTotal: room.handsTotal,
+    hostId: room.hostId,
+    me: playerId,
+    mySeat,
+    spectators: [...room.players.values()].filter((p) => !seated.has(p.id)).map((p) => p.name),
+    seats: room.seats.map((id, seat) => {
+      const p = id ? room.players.get(id) : undefined;
+      return {
+        seat,
+        playerId: id,
+        name: p?.name ?? null,
+        connected: p?.connected ?? false,
+        cardCount: h ? h.hands[seat].length : 0,
+        bid: h ? h.bids[seat] : null,
+        tricksWon: h ? h.tricksWon[seat] : 0,
+        total: m ? m.totals[seat] : 0,
+      };
+    }),
+    started: !!m,
+    finished: !!room.finishedAt,
+    game:
+      m && h
+        ? {
+            handNo: m.handNo,
+            dealer: h.dealer,
+            phase: h.phase,
+            turn: h.turn,
+            trump: h.phase === 'bidding' && !VARIANTS[room.variant].fixedTrump ? null : h.trump,
+            trumpBroken: h.trumpBroken,
+            highBid: h.highBid,
+            bidder: h.bidder,
+            currentTrick: h.current,
+            lastTrick: room.lastTrick,
+            myHand: mySeat >= 0 ? h.hands[mySeat] : [],
+            legal: mySeat >= 0 && h.turn === mySeat ? legalPlays(h, mySeat) : [],
+            buried: mySeat >= 0 && mySeat === h.bidder ? h.buried : [],
+            results: m.results,
+            specials: room.specialLog,
+          }
+        : null,
+    standings: m ? standings(m) : null,
+  };
+}
+
+export function _resetRooms() {
+  rooms.clear();
+}
