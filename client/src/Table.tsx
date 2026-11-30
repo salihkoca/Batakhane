@@ -31,6 +31,9 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
   const myTurn = me >= 0 && g.turn === me && !view.finished;
 
   const [selected, setSelected] = useState<Card[]>([]);
+  const [scoreOpen, setScoreOpen] = useState(false);
+  const [gear, setGear] = useState(false);
+  const [leaveAsk, setLeaveAsk] = useState(false);
   const [banner, setBanner] = useState<Banner | null>(null);
   const [handSummary, setHandSummary] = useState<number | null>(null);
   const seenSpecials = useRef(g.specials.length);
@@ -128,12 +131,34 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
     <div className="table-wrap">
       <header className="topbar wood">
         <div className="tb-left">
+          <button
+            className={`sq-btn back-btn ${leaveAsk ? 'ask' : ''}`}
+            onClick={() => (leaveAsk || view.finished ? onLeave() : setLeaveAsk(true))}
+            onBlur={() => setLeaveAsk(false)}
+            aria-label="Odadan çık"
+            title="Odadan çık"
+          >
+            {leaveAsk ? 'Çık?' : '‹'}
+          </button>
           <span className="counter">
             {Math.min(g.handNo + 1, view.handsTotal)}/{view.handsTotal}
           </span>
           <span className="room">Oda {view.code}</span>
         </div>
-        <div className="tb-title">{VARIANT_NAMES[view.variant].toLocaleUpperCase('tr')}</div>
+        <div className="tb-center">
+          <div className="tb-title">{VARIANT_NAMES[view.variant].toLocaleUpperCase('tr')}</div>
+          <div className="tb-sub">
+            <span className="tb-trump">
+              Koz{' '}
+              {g.trump ? <b className={g.trump === 'H' || g.trump === 'D' ? 'red' : ''}>{SUIT_SYMBOL[g.trump]}</b> : '?'}
+            </span>
+            {g.highBid !== null && g.bidder !== null && cfg.auction && (
+              <span className="tb-bid">
+                {name(g.bidder)} · {g.highBid}
+              </span>
+            )}
+          </div>
+        </div>
         <div className="tb-right">
           <button className="sound-btn" onClick={toggleSound} title={sound ? 'Sesi kapat' : 'Sesi aç'} aria-label={sound ? 'Sesi kapat' : 'Sesi aç'}>
             {sound ? '🔊' : '🔇'}
@@ -149,6 +174,16 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
             <span className="bid-chip">
               {name(g.bidder)} · {g.highBid}
             </span>
+          )}
+          <button className="sq-btn gear-btn" onClick={() => setGear((o) => !o)} aria-label="Ayarlar" title="Ayarlar">
+            ⚙
+          </button>
+          {gear && (
+            <div className="gear-menu" onClick={() => setGear(false)}>
+              <button onClick={toggleSound}>{sound ? '🔇 Sesi kapat' : '🔊 Sesi aç'}</button>
+              <button onClick={() => setScoreOpen((o) => !o)}>📋 Skor tablosu</button>
+              <button onClick={onLeave}>‹ Odadan çık</button>
+            </div>
           )}
         </div>
       </header>
@@ -170,6 +205,9 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
                 dealer={s.seat === g.dealer}
                 connected={s.connected}
                 team={cfg.teams ? (s.seat % 2 === 0 ? 'A' : 'B') : undefined}
+                tricks={s.tricksWon}
+                bid={s.bid}
+                bubble={g.phase === 'bidding' && s.bid !== null ? (s.bid === 'pass' ? 'Pas' : String(s.bid)) : null}
               />
             );
           }
@@ -184,11 +222,20 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
                 dealer={s.seat === g.dealer}
                 connected={s.connected}
                 team={cfg.teams ? (s.seat % 2 === 0 ? 'A' : 'B') : undefined}
+                tricks={s.tricksWon}
+                bid={s.bid}
+                bubble={g.phase === 'bidding' && s.bid !== null ? (s.bid === 'pass' ? 'Pas' : String(s.bid)) : null}
               />
               <CardBack count={s.cardCount} />
             </div>
           );
         })}
+
+        <div className="felt-mark" aria-hidden="true">BATAKHANE</div>
+        <Chat view={view} run={run} mode="float" />
+        <button className="round-btn score-btn" onClick={() => setScoreOpen((o) => !o)} aria-label="Skor tablosu">
+          📋
+        </button>
 
         {g.kittyCount > 0 && !shownTrick && (
           <div className="kitty-pile" title="Gömü">
@@ -301,9 +348,7 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
         </div>
       )}
 
-      <Scoreboard view={view} name={name} />
-
-      <Chat view={view} run={run} mode="float" />
+      <Scoreboard view={view} name={name} open={scoreOpen} setOpen={setScoreOpen} />
 
       {banner && (
         <div className={`special ${banner.kind}`}>
@@ -351,10 +396,18 @@ function PlayerBox(props: {
   connected: boolean;
   team?: string;
   className?: string;
+  tricks: number;
+  bid: number | 'pass' | null;
+  bubble: string | null;
 }) {
   const [c1, c2] = AVATAR_COLORS[props.seat % AVATAR_COLORS.length];
   return (
     <div className={`pbox ${props.active ? 'active' : ''} ${props.className ?? ''}`}>
+      <div className="pstats" aria-hidden="true">
+        <span className="ps-box" title="Aldığı el">{props.tricks}</span>
+        <span className="ps-box bid" title="İhale / söz">{props.bid === null ? '' : props.bid === 'pass' ? '–' : props.bid}</span>
+      </div>
+      {props.bubble && <span className="bid-bubble">{props.bubble}</span>}
       <div className="avatar" style={{ background: `linear-gradient(145deg, ${c1}, ${c2})` }}>
         {initials(props.name)}
         {props.dealer && <span className="dealer-chip" title="Dağıtıcı">D</span>}
@@ -433,15 +486,24 @@ function bidLabel(bid: number | 'pass' | null, auction: boolean) {
   return `${auction ? 'İhale' : 'Söz'}: ${bid}`;
 }
 
-function Scoreboard({ view, name }: { view: RoomView; name: (s: number) => string }) {
+function Scoreboard({
+  view,
+  name,
+  open,
+  setOpen,
+}: {
+  view: RoomView;
+  name: (s: number) => string;
+  open: boolean;
+  setOpen: (f: (o: boolean) => boolean) => void;
+}) {
   const g = view.game!;
-  const [open, setOpen] = useState(false);
   const counts = view.seats.map((s) => ({
     bacaga: g.specials.filter((e) => e.kind === 'bacagaIsYazdi' && e.player === s.seat).length,
     kizini: g.specials.filter((e) => e.kind === 'kiziniSiktirdi' && e.player === s.seat).length,
   }));
   return (
-    <div className="scoreboard">
+    <div className={`scoreboard ${open ? 'open' : ''}`}>
       <button className="link" onClick={() => setOpen((o) => !o)}>
         {open ? 'Skor tablosunu gizle' : 'Skor tablosu'}
       </button>
