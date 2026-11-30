@@ -116,7 +116,7 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
       case 'bidding':
         return `${cfg.auction ? 'İhale' : 'Söz'} · ${who}`;
       case 'burying':
-        return `${name(g.turn)} gömüyü aldı, ${cfg.kitty} kart gömüyor`;
+        return `${name(g.turn)} ihaleyi aldı, elinden ${cfg.kitty} kart gömüyor`;
       case 'trump':
         return `${name(g.turn)} kozu seçiyor`;
       default:
@@ -190,6 +190,15 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
           );
         })}
 
+        {g.kittyCount > 0 && !shownTrick && (
+          <div className="kitty-pile" title="Gömü">
+            {Array.from({ length: g.kittyCount }, (_, i) => (
+              <CardBackView key={i} small style={{ transform: `translateX(${(i - (g.kittyCount - 1) / 2) * 30}px) rotate(${(i - (g.kittyCount - 1) / 2) * 4}deg)` }} />
+            ))}
+            <span className="kitty-label">Gömü</span>
+          </div>
+        )}
+
         <div className={`trick ${trick ? '' : 'last'}`}>
           {shownTrick?.plays.map((pl, i) => (
             <div
@@ -257,7 +266,7 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
           {myTurn && g.phase === 'burying' && (
             <div className="bury-bar">
               <span>
-                Gömmek için {cfg.kitty} kart seç <b>({selected.length}/{cfg.kitty})</b>
+                Önce elinden {cfg.kitty} kart göm, sonra yerdeki gömüyü alacaksın <b>({selected.length}/{cfg.kitty})</b>
               </span>
               <button className="wood-btn" disabled={selected.length !== cfg.kitty} onClick={() => act({ type: 'bury', cards: selected })}>
                 GÖM
@@ -274,6 +283,7 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
                     card={c}
                     style={{ ...fanStyle(rows.length > 1 ? i - r * rows[0].length : i, row.length), '--i': i } as React.CSSProperties}
                     selected={selected.some((s) => sameCard(s, c))}
+                    highlight={g.phase === 'trump' && g.taken.some((t) => sameCard(t, c))}
                     disabled={g.phase === 'playing' && myTurn && !isLegal(c)}
                     onClick={myTurn && (g.phase === 'burying' || g.phase === 'playing') ? () => onCard(c) : undefined}
                   />
@@ -281,6 +291,9 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
               </div>
             ))}
           </div>
+          {myTurn && g.phase === 'trump' && g.taken.length > 0 && (
+            <div className="hint">Yerden aldığın gömü: {g.taken.map((c) => cardName(c)).join(', ')} (parlayan kartlar)</div>
+          )}
           {g.buried.length > 0 && (
             <div className="hint">Gömdüğün kartlar: {g.buried.map((c) => cardName(c)).join(', ')}</div>
           )}

@@ -387,6 +387,10 @@ export interface RoomView {
     legal: Card[];
     bidRange: BidRange | null;
     buried: Card[];
+    /** Yerde kapalı duran gömü kartı sayısı. */
+    kittyCount: number;
+    /** İhaleyi alanın yerden aldığı gömü kartları (sadece ona gösterilir). */
+    taken: Card[];
     results: HandResult[];
     specials: (SpecialEvent & { handNo: number })[];
   };
@@ -441,6 +445,8 @@ export function viewFor(room: Room, playerId: string): RoomView {
             legal: mySeat >= 0 && h.turn === mySeat ? legalPlays(h, mySeat) : [],
             bidRange: mySeat >= 0 && h.turn === mySeat && h.phase === 'bidding' ? bidRange(h, mySeat) : null,
             buried: mySeat >= 0 && mySeat === h.bidder ? h.buried : [],
+            kittyCount: h.kitty.length,
+            taken: mySeat >= 0 && mySeat === h.bidder ? (h.taken ?? []) : [],
             results: m.results,
             specials: room.specialLog,
           }

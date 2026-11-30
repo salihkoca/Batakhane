@@ -75,6 +75,8 @@ export interface HandState {
   hands: Card[][];
   kitty: Card[];
   buried: Card[];
+  /** Gömmeli: ihaleyi alanın gömdükten sonra yerden aldığı gömü kartları. */
+  taken: Card[];
   bids: (Bid | null)[];
   highBid: number | null;
   bidder: number | null;
@@ -117,6 +119,7 @@ export function startHand(variant: Variant, dealer: number, hands: Card[][], kit
     hands: hands.map((h) => h.slice()),
     kitty: kitty.slice(),
     buried: [],
+    taken: [],
     bids: Array(cfg.players).fill(null),
     highBid: null,
     bidder: null,
@@ -223,15 +226,14 @@ function finishAuction(s: HandState) {
   const bidder = s.bidder!;
   s.turn = bidder;
   if (s.kitty.length > 0) {
-    s.hands[bidder].push(...s.kitty);
-    s.kitty = [];
+    // Önce kendi elinden gömer, gömüyü sonra alır (bkz. bury).
     s.phase = 'burying';
   } else {
     s.phase = 'trump';
   }
 }
 
-/** Gömmeli: ihaleyi alan 4 kart gömer. */
+/** Gömmeli: ihaleyi alan önce elinden 4 kart gömer, sonra yerdeki 4 gömü kartını alır. */
 export function bury(state: HandState, player: number, cards: Card[]): HandState {
   assertTurn(state, 'burying', player);
   const need = VARIANTS[state.variant].kitty;
@@ -243,6 +245,10 @@ export function bury(state: HandState, player: number, cards: Card[]): HandState
     s.hands[player].splice(i, 1);
     s.buried.push(c);
   }
+  // Gömdükten sonra yerdeki gömü kartlarını eline alır.
+  s.taken = s.kitty.slice();
+  s.hands[player].push(...s.kitty);
+  s.kitty = [];
   s.phase = 'trump';
   return s;
 }

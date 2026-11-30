@@ -836,3 +836,9 @@ tr.t-Gavaşlayan .title { color: #ff8a80; }
 @media (max-width: 640px) {
   .hand-area .hint { padding: 0 8px 0 64px; text-align: left; font-size: 0.8rem; }
 }
+
+/* Yerdeki gömü */
+.kitty-pile { position: absolute; left: 50%; top: 40%; width: 0; height: 0; z-index: 2; pointer-events: none; }
+.kitty-pile .card { position: absolute; left: -27px; top: -38px; }
+.kitty-label { position: absolute; top: 46px; left: -40px; width: 80px; text-align: center; font-size: 0.8rem; font-weight: 700; color: #fbe7b5; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.hand .card.fresh { box-shadow: 0 0 0 3px #3ee06a, 0 0 18px rgba(62, 224, 106, 0.7); }

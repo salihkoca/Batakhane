@@ -21,6 +21,7 @@ export function CardView({
   disabled,
   selected,
   small,
+  highlight,
   style,
 }: {
   card: Card;
@@ -28,6 +29,7 @@ export function CardView({
   disabled?: boolean;
   selected?: boolean;
   small?: boolean;
+  highlight?: boolean;
   style?: CSSProperties;
 }) {
   const Face = DECK[SUIT_KEY[card.suit] + (FACE_KEY[card.rank] ?? String(card.rank))];
@@ -36,6 +38,7 @@ export function CardView({
   if (selected) cls.push('selected');
   if (onClick && !disabled) cls.push('clickable');
   if (small) cls.push('small');
+  if (highlight) cls.push('fresh');
 
   return (
     <button

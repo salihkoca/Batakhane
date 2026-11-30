@@ -36,7 +36,7 @@ export const RULES: Record<Variant, RuleSection[]> = {
         'İhaleye dağıtanın sağındaki oyuncu başlar. Bu oyuncuya zoruncu denir.',
         'İhale 8 ile başlar. Sırası gelen oyuncu bir öncekinden yüksek bir sayı söyler ya da pas der. Pas diyen, o elin ihalesine bir daha katılamaz.',
         'Kimse 8 ya da daha yüksek bir sayı söylemezse ihale zoruncuya 7 ile kalır.',
-        'İhaleyi alan, gömüdeki 4 kartı eline alır, elinden istediği 4 kartı kapalı olarak geri gömer ve kozu belirler. Gömülen kartlar kimsenin aldığı ele sayılmaz.',
+        'İhaleyi alan, gömüye bakmadan önce kendi elinden istediği 4 kartı kapalı olarak yere gömer. Sonra yerdeki 4 gömü kartını eline alır ve kozu belirler. Gömülen kartlar kimsenin aldığı ele sayılmaz.',
       ],
     },
     {

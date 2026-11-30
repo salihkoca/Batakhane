@@ -130,7 +130,7 @@ describe('kart atma kuralları', () => {
 });
 
 describe('ihale', () => {
-  it('gömmeli: ihale 8 ile başlar, ihaleyi alan gömüyü alır, 4 kart gömer, koz söyler', () => {
+  it('gömmeli: ihale 8 ile başlar, ihaleyi alan önce 4 kart gömer, sonra gömüyü alır, koz söyler', () => {
     let s = dealHand('gommeli', 0, seededRng(1));
     expect(s.hands.map((h) => h.length)).toEqual([16, 16, 16]);
     expect(s.kitty.length).toBe(4);
@@ -143,9 +143,19 @@ describe('ihale', () => {
     s = placeBid(s, 1, 'pass');
     expect(s.phase).toBe('burying');
     expect(s.bidder).toBe(2);
-    expect(s.hands[2].length).toBe(20);
-    s = bury(s, 2, s.hands[2].slice(0, 4));
+    // Gömüyü görmeden kendi 16 kartından gömer
     expect(s.hands[2].length).toBe(16);
+    const kitty = s.kitty.slice();
+    expect(kitty.length).toBe(4);
+    const buried = s.hands[2].slice(0, 4);
+    expect(() => bury(s, 2, [kitty[0], ...buried.slice(1)])).toThrow(RuleError); // gömü kartı gömülemez
+    s = bury(s, 2, buried);
+    expect(s.hands[2].length).toBe(16);
+    expect(s.kitty).toEqual([]);
+    expect(s.taken).toEqual(kitty);
+    for (const c of kitty) expect(s.hands[2]).toContainEqual(c);
+    for (const c of buried) expect(s.hands[2]).not.toContainEqual(c);
+    expect(s.buried).toEqual(buried);
     s = chooseTrump(s, 2, 'D');
     expect(s.phase).toBe('playing');
     expect(s.turn).toBe(2);
