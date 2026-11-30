@@ -126,7 +126,7 @@ export function App() {
   let content: JSX.Element;
   switch (route.name) {
     case 'home':
-      content = <HomePage me={me} go={go} />;
+      content = <HomePage me={me} go={go} onJoin={joinRoom} />;
       break;
     case 'batak':
       content = <BatakPage go={go} />;

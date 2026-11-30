@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { _resetRooms, act, addBot, botStep, createRoom, hasBots, removeBot, gameRecord, getRoom, joinRoom, leaveRoom, setHands, setReady, sit, viewFor } from '../server/rooms';
+import { _resetRooms, act, addBot, listTables, sendChat, botStep, createRoom, hasBots, removeBot, gameRecord, getRoom, joinRoom, leaveRoom, setHands, setReady, sit, viewFor } from '../server/rooms';
 import { VARIANTS } from '../src/engine';
 
 const p = (id: string) => ({ id, name: id.toUpperCase(), connected: true });
@@ -107,5 +107,32 @@ describe('odalar', () => {
     expect(() => removeBot(room, 'a', 0)).toThrow();
     leaveRoom(room, 'a');
     expect(() => getRoom(room.code)).toThrow();
+  });
+
+  it('sohbet: odadakiler yazar, boş ve çok hızlı mesaj reddedilir', () => {
+    const room = createRoom(p('a'), 'kozmaca');
+    joinRoom(room, p('b'));
+    sendChat(room, 'a', '  selam   millet ');
+    expect(() => sendChat(room, 'x', 'ben yokum')).toThrow();
+    expect(() => sendChat(room, 'b', '   ')).toThrow();
+    for (let i = 0; i < 5; i++) sendChat(room, 'b', `m${i}`);
+    expect(() => sendChat(room, 'b', 'fazla')).toThrow('hızlı');
+    const v = viewFor(room, 'b');
+    expect(v.chat[0]).toMatchObject({ name: 'A', text: 'selam millet' });
+    expect(v.chat.length).toBe(6);
+  });
+
+  it('açık masalar listelenir: boş yeri olanlar önce, insansız odalar gizli', () => {
+    const full = createRoom(p('a'), 'gommeli');
+    joinRoom(full, p('b'));
+    joinRoom(full, p('c'));
+    const open = createRoom(p('d'), 'kozmaca');
+    addBot(open, 'd');
+    const t = listTables();
+    expect(t.map((x) => x.code)).toEqual([open.code, full.code]);
+    expect(t[0]).toMatchObject({ variant: 'kozmaca', host: 'D', free: 2, bots: 1, playing: false });
+    expect(t[1].free).toBe(0);
+    open.players.get('d')!.connected = false;
+    expect(listTables().map((x) => x.code)).toEqual([full.code]);
   });
 });

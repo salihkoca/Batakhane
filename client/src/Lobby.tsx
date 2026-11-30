@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { RoomView } from '../../server/rooms';
 import { VARIANT_NAMES, VARIANTS } from '../../src/engine';
 import { variantSuit } from './Pages';
+import { Chat } from './Chat';
 import type { Run } from './socket';
 
 export function Lobby({ view, run, onLeave }: { view: RoomView; run: Run; onLeave: () => void }) {
@@ -40,7 +41,7 @@ export function Lobby({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
         <span className="cb-label">Oda kodu</span>
         <span className="cb-code">{view.code}</span>
         <button onClick={copy}>{copied ? 'Kopyalandı' : 'Kodu kopyala'}</button>
-        <span className="hint">Arkadaşların "Kodu gir ag" kısmına bu kodu yazsın.</span>
+        <span className="hint">Masan "Açık masalar" listesinde görünüyor. Arkadaşların oradan "Masaya katıl" diyebilir ya da bu kodu girebilir.</span>
       </section>
 
       <div className={`seats n${view.seats.length}`}>
@@ -111,6 +112,7 @@ export function Lobby({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
         {!isHost && <span className="hint">El sayısını odayı açan seçer.</span>}
         {view.spectators.length > 0 && <span className="hint">İzleyenler: {view.spectators.join(', ')}</span>}
       </div>
+      <Chat view={view} run={run} mode="panel" />
     </div>
   );
 }

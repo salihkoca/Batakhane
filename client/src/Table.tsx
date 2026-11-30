@@ -4,6 +4,7 @@ import type { Card, Suit } from '../../src/cards';
 import { cardName, sameCard, sortHand, SUIT_NAMES } from '../../src/cards';
 import { SPECIAL_NAMES, VARIANT_NAMES, VARIANTS } from '../../src/engine';
 import { CardBack, CardBackView, CardView, SUIT_SYMBOL } from './CardView';
+import { Chat } from './Chat';
 import type { Run } from './socket';
 import { playShuffle, setSoundOn, soundOn } from './sound';
 
@@ -272,6 +273,8 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
       )}
 
       <Scoreboard view={view} name={name} />
+
+      <Chat view={view} run={run} mode="float" />
 
       {banner && (
         <div className={`special ${banner.kind}`}>

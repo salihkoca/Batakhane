@@ -48,7 +48,22 @@ export interface Room {
   finishedAt: number | null;
   /** "Hazır" diyen oyuncular. Masadaki herkes hazır olunca oyun başlar. */
   ready: Set<string>;
+  /** Oda sohbeti (son mesajlar). */
+  chat: ChatMessage[];
+  createdAt: number;
 }
+
+export interface ChatMessage {
+  id: number;
+  playerId: string;
+  name: string;
+  text: string;
+  at: number;
+}
+
+const CHAT_KEEP = 100;
+const CHAT_MAX_LEN = 300;
+let chatSeq = 0;
 
 export type Action =
   | { type: 'bid'; bid: Bid }
@@ -96,6 +111,8 @@ export function createRoom(host: Player, variant: Variant, handsTotal = 12): Roo
     specialLog: [],
     finishedAt: null,
     ready: new Set(),
+    chat: [],
+    createdAt: Date.now(),
   };
   room.seats[0] = host.id;
   rooms.set(room.code, room);
@@ -157,6 +174,58 @@ export function setHands(room: Room, playerId: string, hands: unknown): void {
   if (playerId !== room.hostId) throw new RoomError('El sayısını sadece odayı açan değiştirebilir');
   if (running(room)) throw new RoomError('Oyun sürerken değiştirilemez');
   room.handsTotal = clampHands(hands);
+}
+
+/** Sohbete mesaj yazar. Odada olan herkes (izleyenler de) yazabilir. */
+export function sendChat(room: Room, playerId: string, text: unknown): void {
+  const p = room.players.get(playerId);
+  if (!p) throw new RoomError('Odada değilsin');
+  const clean = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX_LEN);
+  if (!clean) throw new RoomError('Boş mesaj gönderilemez');
+  const now = Date.now();
+  const recent = room.chat.filter((m) => m.playerId === playerId && now - m.at < 5000).length;
+  if (recent >= 5) throw new RoomError('Biraz yavaş, çok hızlı yazıyorsun');
+  room.chat.push({ id: ++chatSeq, playerId, name: p.name, text: clean, at: now });
+  if (room.chat.length > CHAT_KEEP) room.chat.splice(0, room.chat.length - CHAT_KEEP);
+}
+
+export interface OpenTable {
+  code: string;
+  variant: Variant;
+  host: string;
+  players: string[];
+  seats: number;
+  free: number;
+  bots: number;
+  playing: boolean;
+  handNo: number;
+  handsTotal: number;
+  createdAt: number;
+}
+
+/** Lobide gösterilen masalar: içinde bağlı en az bir insan olan bütün odalar. */
+export function listTables(): OpenTable[] {
+  const out: OpenTable[] = [];
+  for (const room of rooms.values()) {
+    const humans = [...room.players.values()].filter((x) => !x.bot && x.connected);
+    if (humans.length === 0) continue;
+    const seatedNames = room.seats.filter(Boolean).map((id) => room.players.get(id!)!.name);
+    out.push({
+      code: room.code,
+      variant: room.variant,
+      host: room.players.get(room.hostId)?.name ?? '',
+      players: seatedNames,
+      seats: room.seats.length,
+      free: room.seats.filter((x) => x === null).length,
+      bots: room.seats.filter((id) => isBot(room, id)).length,
+      playing: running(room),
+      handNo: room.match ? Math.min(room.match.handNo + 1, room.handsTotal) : 0,
+      handsTotal: room.handsTotal,
+      createdAt: room.createdAt,
+    });
+  }
+  // Önce katılınabilir masalar, sonra en yeniler
+  return out.sort((a, b) => Number(a.playing || a.free === 0) - Number(b.playing || b.free === 0) || b.createdAt - a.createdAt);
 }
 
 /** Odayı açan boş bir koltuğa bot oturtur. */
@@ -322,6 +391,7 @@ export interface RoomView {
     specials: (SpecialEvent & { handNo: number })[];
   };
   standings: StandingRow[] | null;
+  chat: ChatMessage[];
 }
 
 export function viewFor(room: Room, playerId: string): RoomView {
@@ -376,6 +446,7 @@ export function viewFor(room: Room, playerId: string): RoomView {
           }
         : null,
     standings: m ? standings(m) : null,
+    chat: room.chat.slice(-50),
   };
 }
 

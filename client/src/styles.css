@@ -663,3 +663,42 @@ tr.t-Gavaşlayan .title { color: #ff8a80; }
 .seat-actions { display: flex; flex-direction: column; gap: 6px; }
 .bot-tag { margin-right: 4px; }
 .player-box .bot-tag, .pb-name .bot-tag { font-size: .85em; }
+
+/* Standart kart yüzleri (SVG) */
+.card.std { --h: calc(var(--w) * 1.4); background: #fff; border: none; border-radius: calc(var(--w) * 0.06); overflow: hidden; }
+.card.std::before { display: none; }
+.card.std .card-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+
+/* Sohbet */
+.chat { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.chat-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; max-height: 240px; padding-right: 4px; }
+.chat-msg { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: baseline; font-size: 14px; line-height: 1.35; }
+.chat-msg .cm-name { font-weight: 700; color: var(--gold); }
+.chat-msg.me .cm-name { color: #8fd3a8; }
+.chat-msg .cm-text { word-break: break-word; }
+.chat-msg .cm-time { font-size: 11px; opacity: .55; }
+.chat-form { display: flex; gap: 6px; }
+.chat-form input { flex: 1; min-width: 0; }
+.chat.float { position: fixed; left: 12px; bottom: 12px; z-index: 60; width: min(340px, calc(100vw - 24px)); max-height: 60vh; padding: 12px; border-radius: 14px; background: rgba(14, 20, 17, 0.96); border: 1px solid #2a3a31; box-shadow: 0 12px 30px rgba(0,0,0,.5); }
+.chat.float .chat-list { max-height: 40vh; }
+.chat-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+.chat-close { background: none; border: none; color: inherit; font-size: 22px; line-height: 1; padding: 0 4px; cursor: pointer; }
+.chat-fab { position: fixed; left: 12px; bottom: 60px; z-index: 60; width: 52px; height: 52px; border-radius: 50%; font-size: 22px; display: grid; place-items: center; background: #fffaf0; border: 2px solid #c9a24b; box-shadow: 0 6px 16px rgba(0,0,0,.4); cursor: pointer; padding: 0; }
+.chat-badge { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; border-radius: 10px; background: #c0262d; color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; padding: 0 5px; }
+.chat-toast { position: fixed; left: 72px; bottom: 66px; z-index: 60; max-width: min(320px, calc(100vw - 90px)); text-align: left; padding: 8px 12px; border-radius: 12px; background: rgba(14, 20, 17, 0.95); color: #f4ead2; border: 1px solid #2a3a31; font-size: 14px; animation: slidein .2s ease-out; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Açık masalar */
+.table-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.table-list li { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid transparent; }
+.table-list li.open { border-color: rgba(230, 184, 79, 0.35); }
+.tl-main { display: flex; flex-direction: column; min-width: 0; }
+.tl-title { font-weight: 700; }
+.tl-variant { color: var(--gold); }
+.tl-sub { font-size: 13px; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-state { font-size: 13px; opacity: .75; white-space: nowrap; }
+.tl-state.on { color: #8fd3a8; opacity: 1; }
+@media (max-width: 560px) {
+  .table-list li { grid-template-columns: 1fr auto; }
+  .tl-state { grid-column: 1; grid-row: 2; }
+  .table-list li button { grid-row: 1 / 3; grid-column: 2; }
+}

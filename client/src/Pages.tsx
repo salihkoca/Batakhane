@@ -5,6 +5,7 @@ import type { Variant } from '../../src/engine';
 import { VARIANT_NAMES, VARIANTS } from '../../src/engine';
 import { RULES } from './rules';
 import { api, Me, UserRow } from './socket';
+import { TablesPanel } from './Tables';
 
 export const VARIANT_ORDER: Variant[] = ['gommeli', 'kozmaca', 'esli'];
 
@@ -33,7 +34,7 @@ function useGames() {
 
 // ---------------- Ana Sayfa ----------------
 
-export function HomePage({ me, go }: { me: Me; go: (path: string) => void }) {
+export function HomePage({ me, go, onJoin }: { me: Me; go: (path: string) => void; onJoin: (code: string) => void }) {
   const { data } = useGames();
   const mine = data?.games.filter((g) => g.players.some((p) => p.userId === me.id)) ?? [];
   const wins = (v: Variant) => mine.filter((g) => g.variant === v && g.players.find((p) => p.userId === me.id)?.title === 'Kink').length;
@@ -58,6 +59,8 @@ export function HomePage({ me, go }: { me: Me; go: (path: string) => void }) {
           <span className="bl-sub">Eski oyunların skorları ve istatistikler</span>
         </button>
       </div>
+
+      <TablesPanel onJoin={onJoin} />
 
       <section className="card-panel">
         <h2>Senin karnen</h2>
@@ -167,17 +170,19 @@ export function VariantPage({
       </h1>
       <p className="page-sub">{VARIANT_INFO[variant].line}</p>
 
+      <TablesPanel variant={variant} onJoin={onJoin} />
+
       <div className="join-grid">
         <section className="card-panel action-panel">
           <h2>Oyuna Gel</h2>
-          <p className="hint">Yeni oda aç, çıkan kodu arkadaşlarına gönder.</p>
+          <p className="hint">Yeni masa aç. Masan herkesin "Açık masalar" listesinde görünür.</p>
           <button className="big primary" onClick={onCreate}>
             Oyuna Gel
           </button>
         </section>
         <section className="card-panel action-panel">
           <h2>Kodu gir ag</h2>
-          <p className="hint">Arkadaşından aldığın 4 harfli kodu yaz.</p>
+          <p className="hint">Masa listede yoksa arkadaşından aldığın 4 harfli kodu yaz.</p>
           <form
             className="code-form"
             onSubmit={(e) => {

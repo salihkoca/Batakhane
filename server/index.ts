@@ -26,6 +26,8 @@ import {
   stand,
   viewFor,
   addBot,
+  listTables,
+  sendChat,
   botStep,
   hasBots,
   removeBot,
@@ -246,6 +248,10 @@ io.on('connection', (socket: Socket) => {
   socket.on('room:removeBot', (p: { seat: number }, ack: Ack) =>
     handle(ack, inRoom((r) => removeBot(r, session.user.id, Number(p?.seat)))),
   );
+  socket.on('room:chat', (p: { text: string }, ack: Ack) => handle(ack, inRoom((r) => sendChat(r, session.user.id, p?.text))));
+  socket.on('rooms:list', (_p: unknown, ack: (tables: unknown) => void) => {
+    if (typeof ack === 'function') ack(listTables());
+  });
   socket.on('room:ready', (p: { ready: boolean }, ack: Ack) =>
     handle(ack, inRoom((r) => setReady(r, session.user.id, !!p?.ready))),
   );
