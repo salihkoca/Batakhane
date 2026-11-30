@@ -144,12 +144,14 @@ export function BatakPage({ go }: { go: (path: string) => void }) {
 export function VariantPage({
   variant,
   onCreate,
+  onBots,
   onJoin,
   error,
   go,
 }: {
   variant: Variant;
   onCreate: () => void;
+  onBots: () => void;
   onJoin: (code: string) => void;
   error: string;
   go: (path: string) => void;
@@ -195,6 +197,13 @@ export function VariantPage({
               Bağlan
             </button>
           </form>
+        </section>
+        <section className="card-panel action-panel">
+          <h2>Botlarla oyna</h2>
+          <p className="hint">Tek başına botlara karşı oyna. Bu oyunlar istatistiklere yazılmaz.</p>
+          <button className="big" onClick={onBots}>
+            Botlarla oyna
+          </button>
         </section>
       </div>
       {error && <p className="error center">{error}</p>}

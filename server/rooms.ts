@@ -19,13 +19,19 @@ import {
   playCard,
 } from '../src/engine';
 import { HandResult, MatchState, StandingRow, advance, createMatch, standings } from '../src/match';
+import { botAction } from '../src/bot';
 import type { GameRecord } from './store';
 
 export interface Player {
   id: string;
   name: string;
   connected: boolean;
+  bot?: boolean;
 }
+
+const BOT_NAMES = ['Bot Rıza', 'Bot Cemil', 'Bot Nuri', 'Bot Hayri'];
+export const isBot = (room: Room, id: string | null) => !!id && !!room.players.get(id)?.bot;
+export const hasBots = (room: Room) => room.seats.some((id) => isBot(room, id));
 
 export interface Room {
   code: string;
@@ -139,11 +145,12 @@ export function leaveRoom(room: Room, playerId: string): void {
   room.ready.delete(playerId);
   const seat = room.seats.indexOf(playerId);
   if (seat >= 0) room.seats[seat] = null;
-  if (room.players.size === 0) {
+  const humans = [...room.players.values()].filter((x) => !x.bot);
+  if (humans.length === 0) {
     rooms.delete(room.code);
     return;
   }
-  if (room.hostId === playerId) room.hostId = room.players.keys().next().value!;
+  if (room.hostId === playerId) room.hostId = humans[0].id;
 }
 
 export function setHands(room: Room, playerId: string, hands: unknown): void {
@@ -152,13 +159,45 @@ export function setHands(room: Room, playerId: string, hands: unknown): void {
   room.handsTotal = clampHands(hands);
 }
 
+/** Odayı açan boş bir koltuğa bot oturtur. */
+export function addBot(room: Room, playerId: string, seat?: number): void {
+  if (playerId !== room.hostId) throw new RoomError('Bot ekleyebilmek için odayı açan sen olmalısın');
+  if (running(room)) throw new RoomError('Oyun sürerken bot eklenemez');
+  const free = seat !== undefined && room.seats[seat] === null ? seat : room.seats.indexOf(null);
+  if (free < 0) throw new RoomError('Boş koltuk yok');
+  const used = new Set([...room.players.values()].map((x) => x.name));
+  const name = BOT_NAMES.find((n) => !used.has(n)) ?? `Bot ${free + 1}`;
+  const id = `bot:${room.code}:${free}:${Date.now()}`;
+  room.players.set(id, { id, name, connected: true, bot: true });
+  room.seats[free] = id;
+}
+
+/** Odayı açan bir botu masadan kaldırır. */
+export function removeBot(room: Room, playerId: string, seat: number): void {
+  if (playerId !== room.hostId) throw new RoomError('Botu sadece odayı açan kaldırabilir');
+  if (running(room)) throw new RoomError('Oyun sürerken bot kaldırılamaz');
+  const id = room.seats[seat];
+  if (!isBot(room, id)) throw new RoomError('Bu koltukta bot yok');
+  room.seats[seat] = null;
+  room.players.delete(id!);
+}
+
+/** Sıra bir bottaysa onun hamlesini yapar. Hamle yapıldıysa true döner. */
+export function botStep(room: Room): { moved: boolean; finished: boolean } {
+  const m = room.match;
+  if (!m || room.finishedAt) return { moved: false, finished: false };
+  const id = room.seats[m.hand.turn];
+  if (!isBot(room, id)) return { moved: false, finished: false };
+  return { moved: true, finished: act(room, id!, botAction(m.hand, m.hand.turn)) };
+}
+
 /** Hazır / hazır değil. Masadaki herkes hazır olunca oyun başlar; başladıysa true döner. */
 export function setReady(room: Room, playerId: string, ready: boolean): boolean {
   if (running(room)) throw new RoomError('Oyun zaten sürüyor');
   if (!room.seats.includes(playerId)) throw new RoomError('Önce masaya otur');
   if (ready) room.ready.add(playerId);
   else room.ready.delete(playerId);
-  if (room.seats.every((id) => id !== null && room.ready.has(id))) {
+  if (room.seats.every((id) => id !== null && (room.ready.has(id) || isBot(room, id)))) {
     startGame(room);
     return true;
   }
@@ -246,6 +285,7 @@ export interface SeatView {
   name: string | null;
   connected: boolean;
   ready: boolean;
+  bot: boolean;
   cardCount: number;
   bid: Bid | null;
   tricksWon: number;
@@ -304,7 +344,8 @@ export function viewFor(room: Room, playerId: string): RoomView {
         playerId: id,
         name: p?.name ?? null,
         connected: p?.connected ?? false,
-        ready: id ? room.ready.has(id) : false,
+        ready: id ? room.ready.has(id) || isBot(room, id) : false,
+        bot: isBot(room, id),
         cardCount: h ? h.hands[seat].length : 0,
         bid: h ? h.bids[seat] : null,
         tricksWon: h ? h.tricksWon[seat] : 0,

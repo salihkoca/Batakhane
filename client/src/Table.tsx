@@ -476,6 +476,7 @@ function FinalBoard({ view, run, onLeave }: { view: RoomView; run: Run; onLeave:
             ))}
           </tbody>
         </table>
+        {view.seats.some((s) => s.bot) && <p className="hint center">Botlu oyun olduğu için istatistiklere yazılmadı.</p>}
         {view.mySeat >= 0 && (
           <button className="primary" onClick={() => run('room:ready', { ready: !view.seats[view.mySeat].ready })}>
             {view.seats[view.mySeat].ready ? 'Hazırım (geri al)' : 'Rövanş için Hazır'}

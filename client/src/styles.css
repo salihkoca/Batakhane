@@ -658,3 +658,8 @@ tr.t-Gavaşlayan .title { color: #ff8a80; }
   .sd-card, .hand.deal-in .card { animation-duration: .01s; animation-delay: 0s; }
 }
 .felt.shuffling .backs { animation: deal-in .35s ease-out 1.9s both; }
+
+/* Botlar */
+.seat-actions { display: flex; flex-direction: column; gap: 6px; }
+.bot-tag { margin-right: 4px; }
+.player-box .bot-tag, .pb-name .bot-tag { font-size: .85em; }
