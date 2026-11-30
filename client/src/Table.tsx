@@ -84,6 +84,10 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
 
   const act = (payload: unknown) => run('game:action', payload);
   const hand = sortHand(g.myHand);
+  const narrow = useNarrow();
+  const indexed = hand.map((c, i) => ({ c, i }));
+  const half = Math.ceil(hand.length / 2);
+  const rows = narrow && hand.length > 7 ? [indexed.slice(0, half), indexed.slice(half)] : [indexed];
   const isLegal = (c: Card) => g.legal.some((l) => sameCard(l, c));
 
   const onCard = (c: Card) => {
@@ -101,8 +105,9 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
   const shownTrick = trick ?? g.lastTrick;
 
   const range = g.bidRange;
-  const bidOptions: number[] = [];
-  if (range) for (let b = range.min; b <= range.max; b++) bidOptions.push(b);
+  // Pencerede bütün sayılar görünür, söylenemeyenler sönük kalır (ihale 8'den, koz maça 0'dan).
+  const allBids: number[] = [];
+  if (range) for (let b = cfg.auction ? cfg.minBid : 0; b <= range.max; b++) allBids.push(b);
 
   const phaseText = () => {
     if (view.finished) return 'Oyun bitti';
@@ -202,67 +207,78 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
 
         <div className={`status ${myTurn ? 'mine' : ''}`}>{shuffling !== null ? `${name(g.dealer)} kartları karıyor...` : phaseText()}</div>
 
+        {myTurn && shuffling === null && g.phase === 'bidding' && range && (
+          <div className="pick-modal" role="dialog" aria-label={cfg.auction ? 'İhale seçimi' : 'Söz seçimi'}>
+            <div className="pick-head">{cfg.auction ? 'İHALE SEÇİMİ' : 'SÖZ SEÇİMİ'}</div>
+            <div className="pick-body">
+              {range.forced && (
+                <p className="pick-note">
+                  {cfg.auction ? 'Zoruncusun. Pas dersen ve kimse 8 demezse ihale sana 7 ile kalır.' : `Zoruncusun, en az ${range.min} demelisin.`}
+                </p>
+              )}
+              {!cfg.auction && !range.forced && <p className="pick-note">Kaç el alacaksın?</p>}
+              <div className={`pick-grid ${cfg.auction ? 'c3' : 'c4'}`}>
+                {allBids.map((b) => (
+                  <button key={b} className="tile" disabled={b < range.min} onClick={() => act({ type: 'bid', bid: b })}>
+                    {b}
+                  </button>
+                ))}
+              </div>
+              {range.canPass && (
+                <button className="tile wide" onClick={() => act({ type: 'bid', bid: 'pass' })}>
+                  {range.forced ? 'PAS (7 bende)' : 'PAS'}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {myTurn && g.phase === 'trump' && (
+          <div className="pick-modal" role="dialog" aria-label="Koz seçimi">
+            <div className="pick-head">KOZ SEÇİMİ</div>
+            <div className="pick-body">
+              <div className="pick-grid c2">
+                {(['S', 'H', 'D', 'C'] as Suit[]).map((s) => (
+                  <button key={s} className={`tile suit ${s === 'H' || s === 'D' ? 'red' : ''}`} onClick={() => act({ type: 'trump', suit: s })}>
+                    <span className="ts-sym">{SUIT_SYMBOL[s]}</span>
+                    <span className="ts-name">{SUIT_NAMES[s]}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
         {shuffling !== null && <ShuffleDeck key={shuffling} targets={view.seats.map((s) => pos(s.seat))} />}
       </div>
 
       {me >= 0 && (
         <div className={`hand-area ${myTurn ? 'active' : ''}`}>
-          {myTurn && g.phase === 'bidding' && (
-            <div className="actions">
-              <span className="act-label">
-                {range?.forced
-                  ? cfg.auction
-                    ? 'Zoruncusun. Pas dersen ve kimse 8 demezse ihale sana 7 ile kalır:'
-                    : `Zoruncusun, en az ${range.min} demelisin:`
-                  : cfg.auction
-                    ? 'İhale:'
-                    : 'Kaç el alacaksın?'}
-              </span>
-              {range?.canPass && (
-                <button className="pass" onClick={() => act({ type: 'bid', bid: 'pass' })}>
-                  {range.forced ? 'Pas (7 bende)' : 'Pas'}
-                </button>
-              )}
-              {bidOptions.map((b) => (
-                <button key={b} className="num" onClick={() => act({ type: 'bid', bid: b })}>
-                  {b}
-                </button>
-              ))}
-            </div>
-          )}
-
           {myTurn && g.phase === 'burying' && (
-            <div className="actions">
-              <span className="act-label">
-                Gömmek için {cfg.kitty} kart seç ({selected.length}/{cfg.kitty})
+            <div className="bury-bar">
+              <span>
+                Gömmek için {cfg.kitty} kart seç <b>({selected.length}/{cfg.kitty})</b>
               </span>
-              <button className="primary" disabled={selected.length !== cfg.kitty} onClick={() => act({ type: 'bury', cards: selected })}>
-                Göm
+              <button className="wood-btn" disabled={selected.length !== cfg.kitty} onClick={() => act({ type: 'bury', cards: selected })}>
+                GÖM
               </button>
             </div>
           )}
 
-          {myTurn && g.phase === 'trump' && (
-            <div className="actions">
-              <span className="act-label">Kozu seç:</span>
-              {(['S', 'H', 'D', 'C'] as Suit[]).map((s) => (
-                <button key={s} className={`suit-btn ${s === 'H' || s === 'D' ? 'red' : ''}`} onClick={() => act({ type: 'trump', suit: s })}>
-                  {SUIT_SYMBOL[s]} {SUIT_NAMES[s]}
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div className={`hand ${shuffling !== null ? 'deal-in' : ''}`}>
-            {hand.map((c, i) => (
-              <CardView
-                key={`${c.suit}${c.rank}`}
-                card={c}
-                style={{ ...fanStyle(i, hand.length), '--i': i } as React.CSSProperties}
-                selected={selected.some((s) => sameCard(s, c))}
-                disabled={g.phase === 'playing' && myTurn && !isLegal(c)}
-                onClick={myTurn && (g.phase === 'burying' || g.phase === 'playing') ? () => onCard(c) : undefined}
-              />
+          <div className={`hand ${shuffling !== null ? 'deal-in' : ''} ${rows.length > 1 ? 'two-rows' : ''}`}>
+            {rows.map((row, r) => (
+              <div key={r} className="hand-row" style={{ '--per': Math.max(...rows.map((x) => x.length)) } as React.CSSProperties}>
+                {row.map(({ c, i }) => (
+                  <CardView
+                    key={`${c.suit}${c.rank}`}
+                    card={c}
+                    style={{ ...fanStyle(rows.length > 1 ? i - r * rows[0].length : i, row.length), '--i': i } as React.CSSProperties}
+                    selected={selected.some((s) => sameCard(s, c))}
+                    disabled={g.phase === 'playing' && myTurn && !isLegal(c)}
+                    onClick={myTurn && (g.phase === 'burying' || g.phase === 'playing') ? () => onCard(c) : undefined}
+                  />
+                ))}
+              </div>
             ))}
           </div>
           {g.buried.length > 0 && (
@@ -373,6 +389,19 @@ function ShuffleDeck({ targets }: { targets: string[] }) {
   );
 }
 
+/** Telefon genişliğinde el iki sıra halinde gösterilir. */
+function useNarrow() {
+  const q = '(max-width: 640px)';
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia(q);
+    const on = () => setNarrow(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return narrow;
+}
+
 function fanStyle(i: number, n: number) {
   const mid = (n - 1) / 2;
   const off = i - mid;
@@ -380,7 +409,7 @@ function fanStyle(i: number, n: number) {
   return {
     '--rot': `${off * step}deg`,
     '--lift': `${Math.abs(off) * Math.abs(off) * (n > 14 ? 0.3 : 0.45)}px`,
-    '--ov': n > 17 ? '-48px' : n > 14 ? '-40px' : '-30px',
+    '--ov': n > 17 ? '-66px' : n > 14 ? '-58px' : '-48px',
     zIndex: i,
   } as React.CSSProperties;
 }
