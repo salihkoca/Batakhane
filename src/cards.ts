@@ -9,6 +9,8 @@ export interface Card {
 }
 
 export const SUITS: Suit[] = ['S', 'H', 'D', 'C'];
+/** Eldeki dizilim: maça, kupa, sinek, karo. */
+export const HAND_ORDER: Suit[] = ['S', 'H', 'C', 'D'];
 export const RANKS: Rank[] = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
 
 export const VALE: Rank = 11;
@@ -53,5 +55,5 @@ export function shuffle<T>(items: T[], rng: () => number = Math.random): T[] {
 }
 
 export function sortHand(hand: Card[]): Card[] {
-  return hand.slice().sort((a, b) => SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit) || b.rank - a.rank);
+  return hand.slice().sort((a, b) => HAND_ORDER.indexOf(a.suit) - HAND_ORDER.indexOf(b.suit) || b.rank - a.rank);
 }

@@ -309,7 +309,7 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
             <div className="pick-head">KOZ SEÇİMİ</div>
             <div className="pick-body">
               <div className="pick-grid c2">
-                {(['S', 'H', 'D', 'C'] as Suit[]).map((s) => (
+                {(['S', 'H', 'C', 'D'] as Suit[]).map((s) => (
                   <button key={s} className={`tile suit ${s === 'H' || s === 'D' ? 'red' : ''}`} onClick={() => act({ type: 'trump', suit: s })}>
                     <span className="ts-sym">{SUIT_SYMBOL[s]}</span>
                     <span className="ts-name">{SUIT_NAMES[s]}</span>
