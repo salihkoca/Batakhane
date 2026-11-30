@@ -25,6 +25,12 @@ import {
   sit,
   stand,
   viewFor,
+  addBot,
+  listTables,
+  sendChat,
+  botStep,
+  hasBots,
+  removeBot,
 } from './rooms';
 import { computeStats } from './stats';
 import { Store, User, openStore } from './store';
@@ -125,10 +131,45 @@ io.use(async (socket, next) => {
   next();
 });
 
-/** Odadaki herkese kendi görünümünü gönderir. */
+/** Odadaki herkese kendi görünümünü gönderir, sıra bottaysa onun hamlesini zamanlar. */
 async function broadcast(room: Room) {
   const sockets = await io.in(room.code).fetchSockets();
   for (const s of sockets) s.emit('room:state', viewFor(room, (s.data as Session).user.id));
+  scheduleBot(room);
+}
+
+// ---------- Botlar ----------
+// Botlar sunucuda oynar. Hamleler insan gibi biraz beklenerek yapılır; masada bağlı
+// insan kalmazsa botlar da durur, biri dönünce kaldıkları yerden devam ederler.
+const botTimers = new Map<string, NodeJS.Timeout>();
+
+function botDelay(room: Room): number {
+  const h = room.match!.hand;
+  if (h.phase === 'bidding' && h.bids.every((b) => b === null)) return 3200; // karma animasyonu
+  if (h.phase === 'playing' && h.current && h.current.plays.length === 0 && h.tricks.length > 0) return 1500; // eli görsünler
+  return 900;
+}
+
+function scheduleBot(room: Room) {
+  if (botTimers.has(room.code) || !room.match || room.finishedAt) return;
+  const turnId = room.seats[room.match.hand.turn];
+  if (!turnId || !room.players.get(turnId)?.bot) return;
+  const humanHere = room.seats.some((id) => id && !room.players.get(id)?.bot && room.players.get(id)?.connected);
+  if (!humanHere) return;
+  botTimers.set(
+    room.code,
+    setTimeout(async () => {
+      botTimers.delete(room.code);
+      try {
+        const { moved, finished } = botStep(room);
+        if (!moved) return;
+        await saveIfFinished(room, finished);
+        await broadcast(room);
+      } catch (e) {
+        console.error('Bot hamlesi yapılamadı', e);
+      }
+    }, botDelay(room)),
+  );
 }
 
 async function handle(ack: Ack | undefined, fn: () => Promise<Room | void> | Room | void) {
@@ -147,6 +188,7 @@ async function handle(ack: Ack | undefined, fn: () => Promise<Room | void> | Roo
 
 async function saveIfFinished(room: Room, finished: boolean) {
   if (!finished) return;
+  if (hasBots(room)) return; // botlu oyunlar istatistiklere yazılmaz
   try {
     await store.saveGame(gameRecord(room, randomUUID()));
   } catch (e) {
@@ -200,6 +242,16 @@ io.on('connection', (socket: Socket) => {
   socket.on('room:sit', (p: { seat: number }, ack: Ack) => handle(ack, inRoom((r) => sit(r, session.user.id, Number(p?.seat)))));
   socket.on('room:stand', (_p: unknown, ack: Ack) => handle(ack, inRoom((r) => stand(r, session.user.id))));
   socket.on('room:hands', (p: { hands: number }, ack: Ack) => handle(ack, inRoom((r) => setHands(r, session.user.id, p?.hands))));
+  socket.on('room:addBot', (p: { seat?: number }, ack: Ack) =>
+    handle(ack, inRoom((r) => addBot(r, session.user.id, p?.seat === undefined ? undefined : Number(p.seat)))),
+  );
+  socket.on('room:removeBot', (p: { seat: number }, ack: Ack) =>
+    handle(ack, inRoom((r) => removeBot(r, session.user.id, Number(p?.seat)))),
+  );
+  socket.on('room:chat', (p: { text: string }, ack: Ack) => handle(ack, inRoom((r) => sendChat(r, session.user.id, p?.text))));
+  socket.on('rooms:list', (_p: unknown, ack: (tables: unknown) => void) => {
+    if (typeof ack === 'function') ack(listTables());
+  });
   socket.on('room:ready', (p: { ready: boolean }, ack: Ack) =>
     handle(ack, inRoom((r) => setReady(r, session.user.id, !!p?.ready))),
   );

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { RoomView } from '../../server/rooms';
 import { VARIANT_NAMES, VARIANTS } from '../../src/engine';
 import { variantSuit } from './Pages';
+import { Chat } from './Chat';
 import type { Run } from './socket';
 
 export function Lobby({ view, run, onLeave }: { view: RoomView; run: Run; onLeave: () => void }) {
@@ -11,6 +12,11 @@ export function Lobby({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
   const mine = view.mySeat >= 0 ? view.seats[view.mySeat] : null;
   const seated = view.seats.filter((s) => s.playerId).length;
   const readyCount = view.seats.filter((s) => s.ready).length;
+  const bots = view.seats.some((s) => s.bot);
+  const empty = view.seats.filter((s) => !s.playerId);
+  const fillBots = async () => {
+    for (let i = 0; i < empty.length; i++) await run('room:addBot');
+  };
 
   const copy = async () => {
     try {
@@ -35,7 +41,7 @@ export function Lobby({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
         <span className="cb-label">Oda kodu</span>
         <span className="cb-code">{view.code}</span>
         <button onClick={copy}>{copied ? 'Kopyalandı' : 'Kodu kopyala'}</button>
-        <span className="hint">Arkadaşların "Kodu gir ag" kısmına bu kodu yazsın.</span>
+        <span className="hint">Masan "Açık masalar" listesinde görünüyor. Arkadaşların oradan "Masaya katıl" diyebilir ya da bu kodu girebilir.</span>
       </section>
 
       <div className={`seats n${view.seats.length}`}>
@@ -47,15 +53,24 @@ export function Lobby({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
             {s.playerId ? (
               <>
                 <div className="seat-name">
+                  {s.bot && <span className="bot-tag">🤖</span>}
                   {s.name}
                   {s.playerId === view.hostId && <small> · odayı açan</small>}
                 </div>
                 <div className={`seat-state ${s.ready ? 'on' : ''}`}>
                   {s.ready ? '✓ Hazır' : s.connected ? 'Bekliyor' : 'Bağlı değil'}
                 </div>
+                {s.bot && isHost && (
+                  <button className="link" onClick={() => run('room:removeBot', { seat: s.seat })}>
+                    Botu kaldır
+                  </button>
+                )}
               </>
             ) : (
-              <button onClick={() => run('room:sit', { seat: s.seat })}>Buraya otur</button>
+              <div className="seat-actions">
+                <button onClick={() => run('room:sit', { seat: s.seat })}>Buraya otur</button>
+                {isHost && <button onClick={() => run('room:addBot', { seat: s.seat })}>🤖 Bot ekle</button>}
+              </div>
             )}
           </div>
         ))}
@@ -69,6 +84,14 @@ export function Lobby({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
       ) : (
         <p className="hint center">Masa dolu, izliyorsun. Bir koltuk boşalınca oturabilirsin.</p>
       )}
+      {isHost && empty.length > 0 && (
+        <p className="center">
+          <button className="link" onClick={fillBots}>
+            Boş koltukları botlarla doldur
+          </button>
+        </p>
+      )}
+      {bots && <p className="hint center">Masada bot var. Bu oyun istatistiklere ve "Yaz Bozcu Gel" skorlarına yazılmaz.</p>}
       <p className="hint center">
         {seated < view.seats.length
           ? `${view.seats.length - seated} kişi daha bekleniyor.`
@@ -89,6 +112,7 @@ export function Lobby({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
         {!isHost && <span className="hint">El sayısını odayı açan seçer.</span>}
         {view.spectators.length > 0 && <span className="hint">İzleyenler: {view.spectators.join(', ')}</span>}
       </div>
+      <Chat view={view} run={run} mode="panel" />
     </div>
   );
 }

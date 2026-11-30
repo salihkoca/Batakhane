@@ -1,13 +1,19 @@
-import type { CSSProperties } from 'react';
+import * as deck from '@letele/playing-cards';
+import type { ComponentType, CSSProperties, SVGProps } from 'react';
 import type { Card, Suit } from '../../src/cards';
+import { cardName } from '../../src/cards';
 
 export const SUIT_SYMBOL: Record<Suit, string> = { S: '♠', H: '♥', D: '♦', C: '♣' };
-const RANK_LABEL: Record<number, string> = { 11: 'V', 12: 'K', 13: 'P', 14: 'A' };
-const FACE_GLYPH: Record<number, string> = { 11: '⚜', 12: '♛', 13: '♚' };
 
 export function isRed(s: Suit) {
   return s === 'H' || s === 'D';
 }
+
+// Standart kart yüzleri: Adrian Kennard'ın klasik kart çizimleri (CC0, @letele/playing-cards).
+// Köşelerde A, K, Q, J, 10 ... 2 yazar; papaz, kız ve vale resimlidir.
+const FACE_KEY: Record<number, string> = { 14: 'a', 13: 'k', 12: 'q', 11: 'j' };
+const SUIT_KEY: Record<Suit, string> = { S: 'S', H: 'H', D: 'D', C: 'C' };
+const DECK = deck as unknown as Record<string, ComponentType<SVGProps<SVGSVGElement>>>;
 
 export function CardView({
   card,
@@ -24,42 +30,23 @@ export function CardView({
   small?: boolean;
   style?: CSSProperties;
 }) {
-  const label = RANK_LABEL[card.rank] ?? String(card.rank);
-  const suit = SUIT_SYMBOL[card.suit];
-  const face = card.rank >= 11 && card.rank <= 13;
-  const ace = card.rank === 14;
-  const cls = ['card', isRed(card.suit) ? 'red' : 'black'];
-  if (face) cls.push('face');
-  if (ace) cls.push('ace');
+  const Face = DECK[SUIT_KEY[card.suit] + (FACE_KEY[card.rank] ?? String(card.rank))];
+  const cls = ['card', 'std', isRed(card.suit) ? 'red' : 'black'];
   if (disabled) cls.push('disabled');
   if (selected) cls.push('selected');
   if (onClick && !disabled) cls.push('clickable');
   if (small) cls.push('small');
 
-  const corner = (pos: string) => (
-    <span className={`corner ${pos}`}>
-      <span className="c-rank">{label}</span>
-      <span className="c-suit">{suit}</span>
-    </span>
-  );
-
   return (
-    <button className={cls.join(' ')} onClick={onClick} disabled={disabled || !onClick} type="button" style={style}>
-      {corner('tl')}
-      <span className="card-center">
-        {face ? (
-          <span className="face-art">
-            <span className="glyph">{FACE_GLYPH[card.rank]}</span>
-            <span className="letter">{label}</span>
-            <span className="mini">{suit}</span>
-          </span>
-        ) : ace ? (
-          <span className="ace-pip">{suit}</span>
-        ) : (
-          <span className="pip">{suit}</span>
-        )}
-      </span>
-      {corner('br')}
+    <button
+      className={cls.join(' ')}
+      onClick={onClick}
+      disabled={disabled || !onClick}
+      type="button"
+      style={style}
+      aria-label={cardName(card)}
+    >
+      <Face className="card-svg" preserveAspectRatio="xMidYMid meet" aria-hidden="true" />
     </button>
   );
 }

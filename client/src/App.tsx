@@ -91,9 +91,11 @@ export function App() {
     return res;
   };
 
-  const createRoom = async (variant: Variant) => {
+  const createRoom = async (variant: Variant, withBots = false) => {
     const res = await run('room:create', { variant });
-    if (res.ok && res.code) go(`#/oda/${res.code}`);
+    if (!res.ok || !res.code) return;
+    if (withBots) for (let i = 1; i < VARIANTS[variant].players; i++) await run('room:addBot');
+    go(`#/oda/${res.code}`);
   };
 
   const joinRoom = async (code: string) => {
@@ -124,14 +126,14 @@ export function App() {
   let content: JSX.Element;
   switch (route.name) {
     case 'home':
-      content = <HomePage me={me} go={go} />;
+      content = <HomePage me={me} go={go} onJoin={joinRoom} />;
       break;
     case 'batak':
       content = <BatakPage go={go} />;
       break;
     case 'variant':
       content = (
-        <VariantPage variant={route.variant} onCreate={() => createRoom(route.variant)} onJoin={joinRoom} error={error} go={go} />
+        <VariantPage variant={route.variant} onCreate={() => createRoom(route.variant)} onBots={() => createRoom(route.variant, true)} onJoin={joinRoom} error={error} go={go} />
       );
       break;
     case 'scores':

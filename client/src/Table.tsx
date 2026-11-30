@@ -4,6 +4,7 @@ import type { Card, Suit } from '../../src/cards';
 import { cardName, sameCard, sortHand, SUIT_NAMES } from '../../src/cards';
 import { SPECIAL_NAMES, VARIANT_NAMES, VARIANTS } from '../../src/engine';
 import { CardBack, CardBackView, CardView, SUIT_SYMBOL } from './CardView';
+import { Chat } from './Chat';
 import type { Run } from './socket';
 import { playShuffle, setSoundOn, soundOn } from './sound';
 
@@ -273,6 +274,8 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
 
       <Scoreboard view={view} name={name} />
 
+      <Chat view={view} run={run} mode="float" />
+
       {banner && (
         <div className={`special ${banner.kind}`}>
           <div className="special-title">{banner.title}</div>
@@ -476,6 +479,7 @@ function FinalBoard({ view, run, onLeave }: { view: RoomView; run: Run; onLeave:
             ))}
           </tbody>
         </table>
+        {view.seats.some((s) => s.bot) && <p className="hint center">Botlu oyun olduğu için istatistiklere yazılmadı.</p>}
         {view.mySeat >= 0 && (
           <button className="primary" onClick={() => run('room:ready', { ready: !view.seats[view.mySeat].ready })}>
             {view.seats[view.mySeat].ready ? 'Hazırım (geri al)' : 'Rövanş için Hazır'}

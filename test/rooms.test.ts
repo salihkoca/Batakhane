@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { _resetRooms, act, createRoom, gameRecord, getRoom, joinRoom, leaveRoom, setHands, setReady, sit, viewFor } from '../server/rooms';
+import { _resetRooms, act, addBot, listTables, sendChat, botStep, createRoom, hasBots, removeBot, gameRecord, getRoom, joinRoom, leaveRoom, setHands, setReady, sit, viewFor } from '../server/rooms';
 import { VARIANTS } from '../src/engine';
 
 const p = (id: string) => ({ id, name: id.toUpperCase(), connected: true });
@@ -68,5 +68,71 @@ describe('odalar', () => {
     expect(room.seats[0]).toBeNull();
     leaveRoom(room, 'b');
     expect(() => getRoom(room.code)).toThrow();
+  });
+
+  for (const variant of ['gommeli', 'kozmaca', 'esli'] as const) {
+    it(`botlarla bütün bir oyun oynanır (${variant})`, () => {
+      const room = createRoom(p('a'), variant, 3);
+      const n = VARIANTS[variant].players;
+      expect(() => addBot(room, 'x')).toThrow(); // sadece odayı açan
+      for (let i = 1; i < n; i++) addBot(room, 'a');
+      expect(() => addBot(room, 'a')).toThrow('Boş koltuk');
+      expect(hasBots(room)).toBe(true);
+      expect(viewFor(room, 'a').seats.filter((s) => s.bot && s.ready).length).toBe(n - 1);
+      expect(setReady(room, 'a', true)).toBe(true);
+      let guard = 0;
+      while (!room.finishedAt && guard++ < 5000) {
+        if (botStep(room).moved) continue;
+        const h = room.match!.hand;
+        const legal = viewFor(room, 'a').game!.legal;
+        if (h.phase === 'bidding') {
+          const r = viewFor(room, 'a').game!.bidRange!;
+          act(room, 'a', { type: 'bid', bid: r.canPass ? 'pass' : r.min });
+        } else if (h.phase === 'burying') act(room, 'a', { type: 'bury', cards: h.hands[h.turn].slice(0, 4) });
+        else if (h.phase === 'trump') act(room, 'a', { type: 'trump', suit: 'H' });
+        else act(room, 'a', { type: 'play', card: legal[0] });
+      }
+      expect(room.finishedAt).not.toBeNull();
+      expect(room.match!.results.length).toBe(3);
+    });
+  }
+
+  it('bot kaldırılabilir, sadece botlar kalırsa oda silinir', () => {
+    const room = createRoom(p('a'), 'gommeli');
+    addBot(room, 'a');
+    addBot(room, 'a', 2);
+    expect(room.seats.map((id) => !!id)).toEqual([true, true, true]);
+    removeBot(room, 'a', 1);
+    expect(room.seats[1]).toBeNull();
+    expect(() => removeBot(room, 'a', 0)).toThrow();
+    leaveRoom(room, 'a');
+    expect(() => getRoom(room.code)).toThrow();
+  });
+
+  it('sohbet: odadakiler yazar, boş ve çok hızlı mesaj reddedilir', () => {
+    const room = createRoom(p('a'), 'kozmaca');
+    joinRoom(room, p('b'));
+    sendChat(room, 'a', '  selam   millet ');
+    expect(() => sendChat(room, 'x', 'ben yokum')).toThrow();
+    expect(() => sendChat(room, 'b', '   ')).toThrow();
+    for (let i = 0; i < 5; i++) sendChat(room, 'b', `m${i}`);
+    expect(() => sendChat(room, 'b', 'fazla')).toThrow('hızlı');
+    const v = viewFor(room, 'b');
+    expect(v.chat[0]).toMatchObject({ name: 'A', text: 'selam millet' });
+    expect(v.chat.length).toBe(6);
+  });
+
+  it('açık masalar listelenir: boş yeri olanlar önce, insansız odalar gizli', () => {
+    const full = createRoom(p('a'), 'gommeli');
+    joinRoom(full, p('b'));
+    joinRoom(full, p('c'));
+    const open = createRoom(p('d'), 'kozmaca');
+    addBot(open, 'd');
+    const t = listTables();
+    expect(t.map((x) => x.code)).toEqual([open.code, full.code]);
+    expect(t[0]).toMatchObject({ variant: 'kozmaca', host: 'D', free: 2, bots: 1, playing: false });
+    expect(t[1].free).toBe(0);
+    open.players.get('d')!.connected = false;
+    expect(listTables().map((x) => x.code)).toEqual([full.code]);
   });
 });
