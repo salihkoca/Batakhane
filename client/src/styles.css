@@ -842,3 +842,132 @@ tr.t-Gavaşlayan .title { color: #ff8a80; }
 .kitty-pile .card { position: absolute; left: -27px; top: -38px; }
 .kitty-label { position: absolute; top: 46px; left: -40px; width: 80px; text-align: center; font-size: 0.8rem; font-weight: 700; color: #fbe7b5; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
 .hand .card.fresh { box-shadow: 0 0 0 3px #3ee06a, 0 0 18px rgba(62, 224, 106, 0.7); }
+
+/* ---------- Telefon masası v3 (örnek ekrana göre) ---------- */
+.sq-btn {
+  width: 40px; height: 40px; padding: 0; display: grid; place-items: center;
+  font-size: 1.3rem; font-weight: 900; line-height: 1; color: #fff2cf; cursor: pointer;
+  border-radius: 9px; border: 2px solid #3a1c08;
+  background: linear-gradient(180deg, #b87436, #7a4119);
+  box-shadow: 0 1px 0 rgba(255, 230, 170, 0.5) inset, 0 3px 0 #3a1c08;
+}
+.sq-btn.ask { width: auto; padding: 0 10px; font-size: 0.9rem; background: linear-gradient(180deg, #c0392b, #7d1424); }
+.tb-right { position: relative; }
+.gear-menu {
+  position: absolute; top: 48px; right: 0; z-index: 80; min-width: 180px;
+  display: flex; flex-direction: column; padding: 6px; gap: 4px; border-radius: 12px;
+  background: linear-gradient(180deg, #8a4f22, #5b2e10); border: 2px solid #3a1c08; box-shadow: 0 12px 30px rgba(0,0,0,.5);
+}
+.gear-menu button { text-align: left; background: rgba(0,0,0,.2); border: none; color: #fff2cf; font-weight: 700; padding: 10px 12px; border-radius: 8px; }
+.tb-center { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.tb-sub { display: none; }
+.felt-mark {
+  position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%);
+  font-family: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif; font-weight: 800; font-size: 2.6rem; letter-spacing: 4px;
+  color: rgba(255, 255, 255, 0.06); pointer-events: none; white-space: nowrap; user-select: none;
+}
+.pstats { display: none; }
+.bid-bubble {
+  position: absolute; z-index: 6; left: 50%; top: -40px; transform: translateX(-50%);
+  min-width: 44px; padding: 4px 12px; text-align: center; border-radius: 14px;
+  font-family: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif; font-weight: 800; font-size: 1.3rem; color: #fff2cf;
+  background: linear-gradient(180deg, #9a5a2a, #6a3613); border: 2px solid #3a1c08; box-shadow: 0 4px 10px rgba(0,0,0,.4);
+  animation: pop-in-b 0.2s ease-out;
+}
+.bid-bubble::after {
+  content: ''; position: absolute; left: 50%; bottom: -9px; margin-left: -8px;
+  border: 8px solid transparent; border-bottom: 0; border-top-color: #3a1c08;
+}
+@keyframes pop-in-b { from { opacity: 0; transform: translateX(-50%) scale(0.6); } }
+.pbox { position: relative; }
+.round-btn { display: none; }
+
+@media (max-width: 640px) {
+  .in-game .menu-pill { display: none; }
+  .topbar { grid-template-columns: auto 1fr auto; padding: 6px 8px; gap: 8px; }
+  .tb-left .room, .tb-right .sound-btn, .tb-right .trump-chip, .tb-right .bid-chip { display: none; }
+  .tb-left { gap: 6px; }
+  .counter { background: rgba(20, 8, 2, 0.6); border-radius: 8px; padding: 6px 9px; font-size: 0.95rem; }
+  .tb-title { font-size: 1.1rem; letter-spacing: 1px; font-family: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif; }
+  .tb-sub { display: flex; gap: 6px; font-size: 0.78rem; font-weight: 700; color: #fbe7b5; background: rgba(20, 8, 2, 0.55); border: 1px solid rgba(230,184,79,.5); border-radius: 8px; padding: 1px 10px; max-width: 100%; white-space: nowrap; overflow: hidden; }
+  .tb-sub .red { color: #ff6b6b; }
+  .tb-sub b { font-size: 0.95rem; }
+
+  .felt { min-height: 0; }
+  .felt-mark { font-size: 2rem; top: 46%; }
+
+  /* Rakipler: yanlarda dikey kart */
+  .opponent.left, .opponent.right { top: 40%; transform: translateY(-50%); }
+  .opponent.left { left: 6px; }
+  .opponent.right { right: 6px; }
+  .opponent .pbox { width: 92px; flex-direction: column; align-items: center; padding: 6px 4px 6px; gap: 4px; border-radius: 12px;
+    background: linear-gradient(180deg, #a8632c, #6e3a15); border: 2px solid #3a1c08; box-shadow: 0 3px 0 #3a1c08, 0 8px 16px rgba(0,0,0,.4); }
+  .opponent .avatar { width: 74px; height: 80px; border-radius: 8px; font-size: 1.6rem; border-color: #f1d9a0; }
+  .opponent .pbox-name { font-size: 0.72rem; max-width: 84px; color: #fff; }
+  .opponent .pbox-score { font-size: 0.72rem; color: #ffe08a; }
+  .pbox-badges { display: none; }
+  .pstats { display: flex; gap: 6px; position: absolute; top: -32px; left: 50%; transform: translateX(-50%); }
+  .ps-box { min-width: 26px; height: 22px; padding: 0 5px; display: grid; place-items: center; border-radius: 5px; font-weight: 800; font-size: 0.8rem; color: #fff; background: rgba(0, 0, 0, 0.45); border: 1.5px solid rgba(255,255,255,.55); }
+  .ps-box.bid { min-width: 34px; }
+  .opponent.left .bid-bubble { left: auto; right: -40px; top: 50%; transform: translateY(-50%); }
+  .opponent.right .bid-bubble { left: -40px; top: 50%; transform: translateY(-50%); }
+  .opponent.left .bid-bubble::after { left: -9px; top: 50%; bottom: auto; margin: -8px 0 0; border: 8px solid transparent; border-left: 0; border-right-color: #3a1c08; }
+  .opponent.right .bid-bubble::after { left: auto; right: -9px; top: 50%; bottom: auto; margin: -8px 0 0; border: 8px solid transparent; border-right: 0; border-left-color: #3a1c08; }
+  .opponent.left .bid-bubble, .opponent.right .bid-bubble { animation: none; }
+
+  /* 4 kişilik oyunda üstteki rakip */
+  .opponent.top, .felt.n4 .opponent.top { top: 34px; left: 50%; transform: translateX(-50%); }
+  .opponent.top .pbox { width: auto; flex-direction: row; padding: 4px 8px 4px 4px; }
+  .opponent.top .avatar { width: 46px; height: 46px; font-size: 1.1rem; }
+  .opponent.top .bid-bubble { top: auto; bottom: -42px; }
+  .opponent.top .bid-bubble::after { bottom: auto; top: -9px; border: 8px solid transparent; border-top: 0; border-bottom-color: #3a1c08; }
+
+  /* Kendi kutun: altta ahşap */
+  .pbox.self { bottom: 14px; flex-direction: row; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border-radius: 10px;
+    background: linear-gradient(180deg, #a8632c, #6e3a15); border: 2px solid #3a1c08; box-shadow: 0 3px 0 #3a1c08, 0 8px 16px rgba(0,0,0,.4); }
+  .pbox.self .avatar { width: 50px; height: 50px; }
+  .pbox.self .pbox-name { color: #fff; font-size: 0.85rem; }
+  .pbox.self .pbox-score { color: #ffe08a; }
+  .pbox.self .pstats { flex-direction: column; top: 50%; left: auto; right: -46px; transform: translateY(-50%); gap: 4px; }
+  .pbox.self .bid-bubble { top: -46px; }
+
+  /* Gömü üstte */
+  .kitty-pile { top: 64px; }
+  .kitty-pile .card { --w: 58px; }
+  .kitty-label { display: none; }
+  .felt.n4 .kitty-pile { display: none; }
+
+  .trick { top: 50%; }
+  .felt.n4 .trick { top: 54%; }
+  .status { bottom: auto; top: 6px; left: 50%; transform: translateX(-50%); font-size: 0.78rem; padding: 3px 10px; }
+  .felt.n4 .status { top: auto; bottom: 84px; }
+
+  /* Yuvarlak düğmeler: sohbet solda, skor sağda */
+  .round-btn, .felt .chat-fab {
+    display: grid; place-items: center; position: absolute; bottom: 18px; z-index: 7; width: 50px; height: 50px; padding: 0; border-radius: 50%;
+    font-size: 1.4rem; background: radial-gradient(circle at 50% 35%, #2f7d4a, #154a2b); border: 2px solid #0d2e1a;
+    box-shadow: 0 0 0 2px rgba(255,255,255,.12) inset, 0 4px 10px rgba(0,0,0,.45);
+  }
+  .felt .chat-fab { left: 10px; }
+  .score-btn { right: 10px; }
+  .felt .chat-toast { position: absolute; left: 66px; bottom: 74px; }
+  .scoreboard > .link { display: none; }
+  .scoreboard.open { position: fixed; left: 10px; right: 10px; top: 70px; z-index: 70; margin: 0; padding: 12px; border-radius: 14px; background: rgba(14, 20, 17, 0.97); border: 1px solid #2a3a31; box-shadow: 0 12px 30px rgba(0,0,0,.5); max-height: 70vh; overflow: auto; }
+  .scoreboard.open > .link { display: block; margin-bottom: 6px; }
+
+  /* Ahşap kenar ve iki sıra büyük kart */
+  .hand-area { position: relative; padding: 14px 4px 6px; background: linear-gradient(180deg, #0f3a22, #0a2a18); }
+  .hand-area::before {
+    content: ''; position: absolute; left: -6px; right: -6px; top: -10px; height: 26px; z-index: 0;
+    border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+    background: repeating-linear-gradient(92deg, rgba(0,0,0,.08) 0 2px, transparent 2px 10px), linear-gradient(180deg, #a6662f, #6a3a16 70%, #4a2810);
+    box-shadow: 0 -2px 6px rgba(0,0,0,.4);
+  }
+  .hand-area > * { position: relative; z-index: 1; }
+  .hand .card, .hand.two-rows .hand-row {
+    --w: min(80px, calc((100vw - 12px) / (1 + (var(--per) - 1) * 0.64)));
+  }
+  .hand .card { margin-left: calc(var(--w) * -0.36); }
+  .hand .card:first-child { margin-left: 0; }
+  .hand.two-rows .hand-row + .hand-row { margin-top: calc(var(--w) * -0.62); }
+}
