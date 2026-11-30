@@ -3,8 +3,9 @@ import type { RoomView } from '../../server/rooms';
 import type { Card, Suit } from '../../src/cards';
 import { cardName, sameCard, sortHand, SUIT_NAMES } from '../../src/cards';
 import { SPECIAL_NAMES, VARIANT_NAMES, VARIANTS } from '../../src/engine';
-import { CardBack, CardView, SUIT_SYMBOL } from './CardView';
+import { CardBack, CardBackView, CardView, SUIT_SYMBOL } from './CardView';
 import type { Run } from './socket';
+import { playShuffle, setSoundOn, soundOn } from './sound';
 
 const POSITIONS: Record<number, string[]> = {
   3: ['bottom', 'right', 'left'],
@@ -64,6 +65,22 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
 
   useEffect(() => setSelected([]), [g.phase, g.handNo]);
 
+  // Yeni el: karma animasyonu ve sesi (oyuna sonradan bağlanınca el ortasında oynatılmaz)
+  const [shuffling, setShuffling] = useState<number | null>(null);
+  const [sound, setSound] = useState(soundOn);
+  const freshHand = g.phase === 'bidding' && view.seats.every((s) => s.bid === null) && g.currentTrick === null;
+  useEffect(() => {
+    if (view.finished || !freshHand) return;
+    setShuffling(g.handNo);
+    playShuffle(Math.min(g.myHand.length || 13, 16));
+    const t = setTimeout(() => setShuffling(null), SHUFFLE_MS);
+    return () => clearTimeout(t);
+  }, [g.handNo, view.finished]);
+  const toggleSound = () => {
+    setSoundOn(!sound);
+    setSound(!sound);
+  };
+
   const act = (payload: unknown) => run('game:action', payload);
   const hand = sortHand(g.myHand);
   const isLegal = (c: Card) => g.legal.some((l) => sameCard(l, c));
@@ -112,6 +129,9 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
         </div>
         <div className="tb-title">{VARIANT_NAMES[view.variant].toLocaleUpperCase('tr')}</div>
         <div className="tb-right">
+          <button className="sound-btn" onClick={toggleSound} title={sound ? 'Sesi kapat' : 'Sesi aç'} aria-label={sound ? 'Sesi kapat' : 'Sesi aç'}>
+            {sound ? '🔊' : '🔇'}
+          </button>
           <span className="trump-chip" title="Koz">
             {g.trump ? (
               <b className={g.trump === 'H' || g.trump === 'D' ? 'red' : ''}>{SUIT_SYMBOL[g.trump]}</b>
@@ -127,7 +147,7 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
         </div>
       </header>
 
-      <div className={`felt n${n}`}>
+      <div className={`felt n${n}${shuffling !== null ? " shuffling" : ""}`}>
         {view.seats.map((s) => {
           const p = pos(s.seat);
           const active = g.turn === s.seat && !view.finished;
@@ -179,7 +199,9 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
           )}
         </div>
 
-        <div className={`status ${myTurn ? 'mine' : ''}`}>{phaseText()}</div>
+        <div className={`status ${myTurn ? 'mine' : ''}`}>{shuffling !== null ? `${name(g.dealer)} kartları karıyor...` : phaseText()}</div>
+
+        {shuffling !== null && <ShuffleDeck key={shuffling} targets={view.seats.map((s) => pos(s.seat))} />}
       </div>
 
       {me >= 0 && (
@@ -230,12 +252,12 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
             </div>
           )}
 
-          <div className="hand">
+          <div className={`hand ${shuffling !== null ? 'deal-in' : ''}`}>
             {hand.map((c, i) => (
               <CardView
                 key={`${c.suit}${c.rank}`}
                 card={c}
-                style={fanStyle(i, hand.length)}
+                style={{ ...fanStyle(i, hand.length), '--i': i } as React.CSSProperties}
                 selected={selected.some((s) => sameCard(s, c))}
                 disabled={g.phase === 'playing' && myTurn && !isLegal(c)}
                 onClick={myTurn && (g.phase === 'burying' || g.phase === 'playing') ? () => onCard(c) : undefined}
@@ -323,6 +345,31 @@ function PlayerBox(props: {
 }
 
 /** Eldeki kartları hafif yelpaze şeklinde açar. */
+const SHUFFLE_MS = 2600;
+const DECK = 12;
+const AWAY: Record<string, [number, number]> = { bottom: [0, 260], top: [0, -240], left: [-320, -40], right: [320, -40] };
+
+/** Masanın ortasında deste: iki kez riffle, sonra kartlar oyunculara uçar. */
+function ShuffleDeck({ targets }: { targets: string[] }) {
+  return (
+    <div className="shuffle-deck" aria-hidden="true">
+      {Array.from({ length: DECK }, (_, i) => {
+        const side = i % 2 === 0 ? 'l' : 'r';
+        const [dx, dy] = AWAY[targets[i % targets.length]] ?? [0, 0];
+        return (
+          <div
+            key={i}
+            className={`sd-card sd-${side}`}
+            style={{ '--k': Math.floor(i / 2), '--d': i, '--dx': `${dx}px`, '--dy': `${dy}px`, zIndex: i } as React.CSSProperties}
+          >
+            <CardBackView />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function fanStyle(i: number, n: number) {
   const mid = (n - 1) / 2;
   const off = i - mid;
