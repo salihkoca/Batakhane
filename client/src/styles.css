@@ -366,7 +366,6 @@ table.stats tr.me td { background: rgba(201, 162, 75, 0.08); }
 .pbox.self { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 5; }
 
 .trick { position: absolute; left: 50%; top: 44%; width: 250px; height: 240px; transform: translate(-50%, -50%); }
-.trick.last { opacity: 0.55; }
 .tcard { position: absolute; animation: deal 0.22s ease-out; }
 @keyframes deal { from { opacity: 0; transform: scale(0.7); } }
 .tcard.bottom { bottom: 0; left: 50%; margin-left: -36px; }
@@ -970,4 +969,88 @@ tr.t-Gavaşlayan .title { color: #ff8a80; }
   .hand .card { margin-left: calc(var(--w) * -0.36); }
   .hand .card:first-child { margin-left: 0; }
   .hand.two-rows .hand-row + .hand-row { margin-top: calc(var(--w) * -0.62); }
+}
+
+/* ---------- v4: akıcı animasyonlar, büyük kartlar ve kutular ---------- */
+/* Kart hareketleri: yumuşak ivme */
+.card { transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.28s ease, filter 0.28s ease, translate 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* Atılan kart oyuncunun yerinden masanın ortasına süzülür */
+.tcard { animation: fly-in 0.42s cubic-bezier(0.2, 0.85, 0.25, 1) backwards; transition: translate 0.5s cubic-bezier(0.55, 0, 0.7, 0.2), scale 0.5s ease-in, opacity 0.45s ease-in; }
+.tcard.bottom { --fx: 0px; --fy: 240px; }
+.tcard.top { --fx: 0px; --fy: -240px; }
+.tcard.left { --fx: -300px; --fy: 0px; }
+.tcard.right { --fx: 300px; --fy: 0px; }
+@keyframes fly-in {
+  from { translate: var(--fx) var(--fy); scale: 0.8; opacity: 0; }
+  35% { opacity: 1; }
+  to { translate: 0 0; scale: 1; opacity: 1; }
+}
+.tcard.won .card { transition: box-shadow 0.3s ease, scale 0.3s ease; scale: 1.06; }
+/* El bitti: kısa bir an tam görünür, sonra kartlar eli alana doğru toplanıp kaybolur */
+.trick.done.to-bottom { --cx: 0px; --cy: 260px; }
+.trick.done.to-top { --cx: 0px; --cy: -260px; }
+.trick.done.to-left { --cx: -340px; --cy: 0px; }
+.trick.done.to-right { --cx: 340px; --cy: 0px; }
+.trick.done.go .tcard { translate: var(--cx) var(--cy); scale: 0.5; opacity: 0; }
+.trick-label { animation: fade-up 0.3s ease-out both; font-weight: 700; color: #fbe7b5; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+@keyframes fade-up { from { opacity: 0; translate: 0 6px; } }
+
+/* Dağıtım: kartlar desteden ele kavisli ve hafif yaylanarak gelir */
+.hand.deal-in .card { animation: deal-in-2 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.12) both; animation-delay: calc(1.6s + var(--i) * 45ms); }
+@keyframes deal-in-2 {
+  from { opacity: 0; translate: 0 -320px; rotate: -14deg; scale: 0.55; }
+  55% { opacity: 1; }
+  to { opacity: 1; translate: 0 0; rotate: 0deg; scale: 1; }
+}
+@keyframes sd-deal {
+  0% { translate: 0 calc(var(--k) * -2px); rotate: 0deg; opacity: 1; scale: 1; }
+  70% { opacity: 1; }
+  100% { translate: var(--dx) var(--dy); rotate: 120deg; opacity: 0; scale: 0.55; }
+}
+.sd-card { animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1), cubic-bezier(0.35, 0, 0.25, 1); }
+.felt.shuffling .backs { animation: deal-in-2 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.12) 1.9s both; }
+@media (prefers-reduced-motion: reduce) {
+  .tcard, .hand.deal-in .card { animation-duration: 0.01s; animation-delay: 0s; }
+}
+
+@media (min-width: 641px) {
+  /* Büyük kartlar */
+  .hand .card { --w: clamp(100px, 9.6vw, 138px); margin-left: calc(var(--w) * var(--ovf, -0.44)); }
+  .hand .card:first-child { margin-left: 0; }
+  .tcard { --tw: clamp(88px, 7.6vw, 112px); }
+  .tcard .card { --w: var(--tw); }
+  .tcard.bottom, .tcard.top { margin-left: calc(var(--tw) / -2); }
+  .tcard.left, .tcard.right { margin-top: calc(var(--tw) * -0.7); }
+  .trick { width: clamp(300px, 27vw, 390px); height: clamp(300px, 27vw, 380px); }
+
+  /* Büyük isim kutuları */
+  .pbox { min-width: 210px; padding: 8px 14px 8px 8px; gap: 12px; border-radius: 14px; }
+  .avatar { width: 68px; height: 68px; font-size: 1.6rem; border-radius: 12px; }
+  .pbox-name { font-size: 1.15rem; max-width: 170px; }
+  .pbox-score { font-size: 1rem; }
+  .pbox-badges span { font-size: 0.8rem; padding: 2px 8px; }
+  .dealer-chip, .team-chip { width: 24px; height: 24px; font-size: 0.8rem; }
+}
+@media (min-width: 641px) and (max-width: 960px) {
+  .hand .card { --w: 92px; margin-left: calc(var(--w) * var(--ovf, -0.44)); }
+  .pbox { min-width: 170px; }
+  .avatar { width: 56px; height: 56px; }
+}
+@media (max-width: 640px) {
+  .opponent .pbox { width: 104px; }
+  .opponent .avatar { width: 86px; height: 92px; font-size: 1.8rem; }
+  .opponent .pbox-name { font-size: 0.82rem; max-width: 96px; }
+  .opponent .pbox-score { font-size: 0.8rem; }
+  .pbox.self .avatar { width: 58px; height: 58px; font-size: 1.2rem; }
+  .pbox.self .pbox-name { font-size: 0.95rem; }
+  .pbox.self .pbox-score { font-size: 0.88rem; }
+  .tcard .card { --w: 66px; }
+  .tcard.bottom, .tcard.top { margin-left: -33px; }
+  .tcard.left, .tcard.right { margin-top: -46px; }
+  .tcard.bottom { --fy: 300px; }
+  .tcard.left { --fx: -180px; }
+  .tcard.right { --fx: 180px; }
+  .trick.done.to-left { --cx: -170px; }
+  .trick.done.to-right { --cx: 170px; }
 }

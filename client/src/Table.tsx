@@ -105,7 +105,22 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
   };
 
   const trick = g.currentTrick && g.currentTrick.plays.length > 0 ? g.currentTrick : null;
-  const shownTrick = trick ?? g.lastTrick;
+  // Biten el: önce tam görünür, sonra kartlar eli alana doğru kayıp kaybolur (soluk el kalmaz).
+  const last = g.lastTrick;
+  const lastKey = last ? `${g.handNo}:${last.leader}:${last.plays.map((p) => p.card.suit + p.card.rank).join(',')}` : '';
+  const [collect, setCollect] = useState<{ key: string; stage: 'show' | 'go' | 'gone' }>({ key: lastKey, stage: 'gone' });
+  useEffect(() => {
+    if (!lastKey) return;
+    setCollect({ key: lastKey, stage: 'show' });
+    const t1 = setTimeout(() => setCollect({ key: lastKey, stage: 'go' }), 950);
+    const t2 = setTimeout(() => setCollect({ key: lastKey, stage: 'gone' }), 1450);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [lastKey]);
+  const lastVisible = !trick && last && collect.key === lastKey && collect.stage !== 'gone';
+  const shownTrick = trick ?? (lastVisible ? last : null);
 
   const range = g.bidRange;
   // Pencerede bütün sayılar görünür, söylenemeyenler sönük kalır (ihale 8'den, koz maça 0'dan).
@@ -246,18 +261,18 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
           </div>
         )}
 
-        <div className={`trick ${trick ? '' : 'last'}`}>
+        <div className={`trick ${!trick && lastVisible ? `done ${collect.stage} to-${pos(last!.winner!)}` : ''}`}>
           {shownTrick?.plays.map((pl, i) => (
             <div
-              key={pl.player}
+              key={`${shownTrick.leader}-${shownTrick.plays[0].card.suit}${shownTrick.plays[0].card.rank}-${pl.player}`}
               className={`tcard ${pos(pl.player)} ${shownTrick.winner === pl.player ? 'won' : ''}`}
               style={{ zIndex: i }}
             >
               <CardView card={pl.card} />
             </div>
           ))}
-          {!trick && g.lastTrick && g.lastTrick.winner !== undefined && (
-            <div className="trick-label">Son eli {name(g.lastTrick.winner)} aldı</div>
+          {lastVisible && collect.stage === 'show' && last!.winner !== undefined && (
+            <div className="trick-label">{name(last!.winner)} aldı</div>
           )}
         </div>
 
@@ -294,7 +309,7 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
             <div className="pick-head">KOZ SEÇİMİ</div>
             <div className="pick-body">
               <div className="pick-grid c2">
-                {(['S', 'H', 'D', 'C'] as Suit[]).map((s) => (
+                {(['S', 'H', 'C', 'D'] as Suit[]).map((s) => (
                   <button key={s} className={`tile suit ${s === 'H' || s === 'D' ? 'red' : ''}`} onClick={() => act({ type: 'trump', suit: s })}>
                     <span className="ts-sym">{SUIT_SYMBOL[s]}</span>
                     <span className="ts-name">{SUIT_NAMES[s]}</span>
@@ -475,7 +490,7 @@ function fanStyle(i: number, n: number) {
   return {
     '--rot': `${off * step}deg`,
     '--lift': `${Math.abs(off) * Math.abs(off) * (n > 14 ? 0.3 : 0.45)}px`,
-    '--ov': n > 17 ? '-66px' : n > 14 ? '-58px' : '-48px',
+    '--ovf': n > 17 ? -0.61 : n > 14 ? -0.54 : -0.44,
     zIndex: i,
   } as React.CSSProperties;
 }
