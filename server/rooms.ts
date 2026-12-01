@@ -17,6 +17,8 @@ import {
   legalPlays,
   placeBid,
   playCard,
+  dummyOf,
+  controllerOf,
 } from '../src/engine';
 import { HandResult, MatchState, StandingRow, advance, createMatch, standings } from '../src/match';
 import { botAction } from '../src/bot';
@@ -255,7 +257,7 @@ export function removeBot(room: Room, playerId: string, seat: number): void {
 export function botStep(room: Room): { moved: boolean; finished: boolean } {
   const m = room.match;
   if (!m || room.finishedAt) return { moved: false, finished: false };
-  const id = room.seats[m.hand.turn];
+  const id = room.seats[controllerOf(m.hand, m.hand.turn)];
   if (!isBot(room, id)) return { moved: false, finished: false };
   return { moved: true, finished: act(room, id!, botAction(m.hand, m.hand.turn)) };
 }
@@ -304,7 +306,11 @@ export function act(room: Room, playerId: string, action: Action): boolean {
       break;
     case 'play': {
       const before = h.tricks.length;
-      h = playCard(h, seat, action.card);
+      // Eşli ya: açık eşin sırasında kartı ihaleyi alan seçer; açık eş kendisi oynayamaz.
+      const dummy = dummyOf(h);
+      if (dummy !== null && seat === dummy) throw new RoomError('Kartlarını eşin oynuyor');
+      const actor = dummy !== null && h.turn === dummy && seat === h.bidder ? dummy : seat;
+      h = playCard(h, actor, action.card);
       if (h.tricks.length > before) {
         room.lastTrick = h.tricks[h.tricks.length - 1];
         for (const e of h.specials.slice(m.hand.specials.length)) room.specialLog.push({ ...e, handNo: m.handNo });
@@ -385,6 +391,12 @@ export interface RoomView {
     lastTrick: Trick | null;
     myHand: Card[];
     legal: Card[];
+    /** Eşli ya: kartları açık oynanan eş (ihaleyi alanın eşi), yoksa null. */
+    dummy: number | null;
+    /** Açık eşin kartları (herkese görünür). */
+    dummyHand: Card[];
+    /** Sıradaki kartı oynayacak koltuk (açık eşin sırasında ihaleyi alan). */
+    actor: number;
     bidRange: BidRange | null;
     buried: Card[];
     /** Yerde kapalı duran gömü kartı sayısı. */
@@ -442,7 +454,12 @@ export function viewFor(room: Room, playerId: string): RoomView {
             currentTrick: h.current,
             lastTrick: room.lastTrick,
             myHand: mySeat >= 0 ? h.hands[mySeat] : [],
-            legal: mySeat >= 0 && h.turn === mySeat ? legalPlays(h, mySeat) : [],
+            legal:
+              mySeat >= 0 && controllerOf(h, h.turn) === mySeat && h.phase === 'playing' ? legalPlays(h, h.turn)
+              : mySeat >= 0 && h.turn === mySeat && dummyOf(h) !== mySeat ? legalPlays(h, mySeat) : [],
+            dummy: dummyOf(h),
+            dummyHand: dummyOf(h) !== null ? h.hands[dummyOf(h)!] : [],
+            actor: controllerOf(h, h.turn),
             bidRange: mySeat >= 0 && h.turn === mySeat && h.phase === 'bidding' ? bidRange(h, mySeat) : null,
             buried: mySeat >= 0 && mySeat === h.bidder ? h.buried : [],
             kittyCount: h.kitty.length,

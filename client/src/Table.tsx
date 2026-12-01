@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { RoomView } from '../../server/rooms';
 import type { Card, Suit } from '../../src/cards';
-import { cardName, sameCard, sortHand, SUIT_NAMES } from '../../src/cards';
+import { cardName, HAND_ORDER, sameCard, sortHand, SUIT_NAMES } from '../../src/cards';
 import { SPECIAL_NAMES, VARIANT_NAMES, VARIANTS } from '../../src/engine';
 import { CardBack, CardBackView, CardView, SUIT_SYMBOL } from './CardView';
 import { Chat } from './Chat';
@@ -28,7 +28,11 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
   const base = me >= 0 ? me : 0;
   const pos = (seat: number) => POSITIONS[n][(seat - base + n) % n];
   const name = (seat: number) => view.seats[seat].name ?? `${seat + 1}. oyuncu`;
-  const myTurn = me >= 0 && g.turn === me && !view.finished;
+  // Eşli ya: ihaleyi alanın eşi açık oynar; onun sırasında kartı ihaleyi alan seçer.
+  const dummy = g.dummy ?? null;
+  const iAmDummy = me >= 0 && dummy === me;
+  const myTurn = me >= 0 && g.turn === me && !iAmDummy && !view.finished;
+  const dummyTurn = me >= 0 && dummy !== null && g.turn === dummy && g.bidder === me && !view.finished;
 
   const [selected, setSelected] = useState<Card[]>([]);
   const [scoreOpen, setScoreOpen] = useState(false);
@@ -93,6 +97,10 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
   const rows = narrow && hand.length > 7 ? [indexed.slice(0, half), indexed.slice(half)] : [indexed];
   const isLegal = (c: Card) => g.legal.some((l) => sameCard(l, c));
 
+  const onDummyCard = (c: Card) => {
+    if (dummyTurn && isLegal(c)) void act({ type: 'play', card: c });
+  };
+
   const onCard = (c: Card) => {
     if (!myTurn) return;
     if (g.phase === 'burying') {
@@ -140,7 +148,13 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
 
   const phaseText = () => {
     if (view.finished) return 'Oyun bitti';
-    const who = g.turn === me ? 'Sıra sende' : `Sıra: ${name(g.turn)}`;
+    const who = dummyTurn
+      ? `Sıra sende: eşin ${name(g.turn)} yerine oyna`
+      : g.turn === me && !iAmDummy
+        ? 'Sıra sende'
+        : dummy !== null && g.turn === dummy
+          ? `Sıra: ${name(g.bidder!)}, eşi ${name(dummy)} yerine oynuyor`
+          : `Sıra: ${name(g.turn)}`;
     switch (g.phase) {
       case 'bidding':
         return `${cfg.auction ? 'İhale' : 'Söz'} · ${who}`;
@@ -214,7 +228,7 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
         </div>
       </header>
 
-      <div className={`felt n${n}${shuffling !== null ? " shuffling" : ""}`}>
+      <div className={`felt n${n}${shuffling !== null ? " shuffling" : ""}${dummy !== null && g.phase === 'playing' ? ` dummy-${pos(dummy)}` : ''}`}>
         {view.seats.map((s) => {
           const p = pos(s.seat);
           const active = g.turn === s.seat && !view.finished;
@@ -252,7 +266,11 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
                 bid={s.bid}
                 bubble={g.phase === 'bidding' && s.bid !== null ? (s.bid === 'pass' ? 'Pas' : String(s.bid)) : null}
               />
-              <CardBack count={s.cardCount} />
+              {s.seat === dummy && g.phase === 'playing' ? (
+                <DummyHand cards={g.dummyHand} playable={dummyTurn} isLegal={isLegal} onCard={onDummyCard} pos={p} />
+              ) : (
+                <CardBack count={s.cardCount} />
+              )}
             </div>
           );
         })}
@@ -295,7 +313,7 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
           )}
         </div>
 
-        <div className={`status ${myTurn ? 'mine' : ''}`}>{shuffling !== null ? `${name(g.dealer)} kartları karıyor...` : phaseText()}</div>
+        <div className={`status ${myTurn || dummyTurn ? 'mine' : ''}`}>{shuffling !== null ? `${name(g.dealer)} kartları karıyor...` : phaseText()}</div>
 
         {myTurn && shuffling === null && g.phase === 'bidding' && range && (
           <div className="pick-modal" role="dialog" aria-label={cfg.auction ? 'İhale seçimi' : 'Söz seçimi'}>
@@ -378,6 +396,9 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
           {g.buried.length > 0 && (
             <div className="hint">Gömdüğün kartlar: {g.buried.map((c) => cardName(c)).join(', ')}</div>
           )}
+          {iAmDummy && g.phase === 'playing' && (
+            <div className="hint">Kartların açık, bu el senin yerine eşin {name(g.bidder!)} oynuyor.</div>
+          )}
           {cfg.teams && <div className="hint">Eşin: {name((me + 2) % 4)}</div>}
         </div>
       )}
@@ -410,6 +431,41 @@ const AVATAR_COLORS = [
   ['#c1528f', '#5e1840'],
   ['#5fb37a', '#1d5a33'],
 ];
+
+/** Eşli ya: açık eşin kartları, renklere göre sıra sıra (maça, kupa, sinek, karo). */
+function DummyHand({
+  cards,
+  playable,
+  isLegal,
+  onCard,
+  pos,
+}: {
+  cards: Card[];
+  playable: boolean;
+  isLegal: (c: Card) => boolean;
+  onCard: (c: Card) => void;
+  pos: string;
+}) {
+  const sorted = sortHand(cards);
+  const groups = HAND_ORDER.map((s) => sorted.filter((c) => c.suit === s)).filter((g) => g.length > 0);
+  return (
+    <div className={`dummy-hand ${pos} ${playable ? 'playable' : ''}`} aria-label="Açık kartlar">
+      {groups.map((g) => (
+        <div key={g[0].suit} className="dummy-suit">
+          {g.map((c) => (
+            <CardView
+              key={`${c.suit}${c.rank}`}
+              card={c}
+              small
+              disabled={playable && !isLegal(c)}
+              onClick={playable ? () => onCard(c) : undefined}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function initials(name: string) {
   return name

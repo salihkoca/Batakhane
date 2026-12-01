@@ -8,7 +8,7 @@ import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server, Socket } from 'socket.io';
-import { RuleError, Variant } from '../src/engine';
+import { RuleError, Variant, controllerOf } from '../src/engine';
 import { AuthError, SESSION_COOKIE, login, publicUser, register } from './auth';
 import {
   Action,
@@ -153,7 +153,7 @@ function botDelay(room: Room): number {
 
 function scheduleBot(room: Room) {
   if (botTimers.has(room.code) || !room.match || room.finishedAt) return;
-  const turnId = room.seats[room.match.hand.turn];
+  const turnId = room.seats[controllerOf(room.match.hand, room.match.hand.turn)];
   if (!turnId || !room.players.get(turnId)?.bot) return;
   const humanHere = room.seats.some((id) => id && !room.players.get(id)?.bot && room.players.get(id)?.connected);
   if (!humanHere) return;
