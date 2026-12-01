@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { _resetRooms, act, addBot, listTables, sendChat, botStep, createRoom, hasBots, removeBot, gameRecord, getRoom, joinRoom, leaveRoom, setHands, setReady, sit, viewFor } from '../server/rooms';
-import { VARIANTS } from '../src/engine';
+import { VARIANTS, controllerOf } from '../src/engine';
 
 const p = (id: string) => ({ id, name: id.toUpperCase(), connected: true });
 
@@ -43,7 +43,7 @@ describe('odalar', () => {
     let guard = 0;
     while (!room.finishedAt && guard++ < 5000) {
       const h = room.match!.hand;
-      const id = room.seats[h.turn]!;
+      const id = room.seats[controllerOf(h, h.turn)]!;
       if (h.phase === 'bidding') act(room, id, { type: 'bid', bid: h.highBid === null ? VARIANTS.esli.minBid : 'pass' });
       else if (h.phase === 'trump') act(room, id, { type: 'trump', suit: 'H' });
       else act(room, id, { type: 'play', card: viewFor(room, id).game!.legal[0] });
@@ -55,6 +55,51 @@ describe('odalar', () => {
     expect(rec.players.map((x) => x.team).sort()).toEqual(['A', 'A', 'B', 'B']);
     expect(rec.players.find((x) => x.userId === 'a')!.team).toBe('A');
     expect(rec.hands).toBe(2);
+  });
+
+  it("Eşli ya: ihaleyi alanın eşinin kartları açılır, onun yerine ihaleyi alan oynar", () => {
+    const room = createRoom(p('a'), 'esli', 1);
+    for (const id of ['b', 'c', 'd']) joinRoom(room, p(id));
+    for (const id of ['a', 'b', 'c', 'd']) setReady(room, id, true);
+    let h = room.match!.hand;
+    // Herkes sırayla: ilk söyleyen 8 der, diğerleri pas.
+    while (h.phase === 'bidding') {
+      act(room, room.seats[h.turn]!, { type: 'bid', bid: h.highBid === null ? 8 : 'pass' });
+      h = room.match!.hand;
+    }
+    const bidder = h.bidder!;
+    const dummy = (bidder + 2) % 4;
+    const bidderId = room.seats[bidder]!;
+    const dummyId = room.seats[dummy]!;
+    const otherId = room.seats[(bidder + 1) % 4]!;
+    expect(viewFor(room, otherId).game!.dummy).toBeNull(); // koz seçilmeden açılmaz
+    expect(viewFor(room, otherId).game!.dummyHand).toEqual([]);
+    act(room, bidderId, { type: 'trump', suit: 'H' });
+    // Oyun başladı: açık eşin kartlarını herkes görür.
+    for (const id of ['a', 'b', 'c', 'd']) {
+      const g = viewFor(room, id).game!;
+      expect(g.dummy).toBe(dummy);
+      expect(g.dummyHand).toEqual(room.match!.hand.hands[dummy]);
+    }
+    let guard = 0;
+    let dummyPlays = 0;
+    const handNo = room.match!.handNo;
+    while (room.match!.handNo === handNo && !room.finishedAt && guard++ < 200) {
+      h = room.match!.hand;
+      if (h.turn === dummy) {
+        const card = viewFor(room, bidderId).game!.legal[0];
+        expect(viewFor(room, bidderId).game!.actor).toBe(bidder);
+        expect(viewFor(room, dummyId).game!.legal).toEqual([]);
+        expect(() => act(room, dummyId, { type: 'play', card })).toThrow('eşin oynuyor');
+        act(room, bidderId, { type: 'play', card });
+        dummyPlays++;
+      } else {
+        const id = room.seats[h.turn]!;
+        if (h.turn === bidder) expect(() => act(room, dummyId, { type: 'play', card: viewFor(room, id).game!.legal[0] })).toThrow();
+        act(room, id, { type: 'play', card: viewFor(room, id).game!.legal[0] });
+      }
+    }
+    expect(dummyPlays).toBe(13);
   });
 
   it('ayrılan oyuncu koltuğunu boşaltır, oda sahibi devredilir, boş oda silinir', () => {

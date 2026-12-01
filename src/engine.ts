@@ -155,6 +155,21 @@ export interface BidRange {
   forced: boolean;
 }
 
+/**
+ * Eşli ya: ihaleyi alanın eşi "açık" oynar. Kartları oyun başlayınca herkese açılır,
+ * onun sırası gelince kartını ihaleyi alan oyuncu seçer. Diğer oyunlarda null.
+ */
+export function dummyOf(s: HandState): number | null {
+  if (s.variant !== 'esli' || s.bidder === null) return null;
+  if (s.phase !== 'playing' && s.phase !== 'done') return null;
+  return (s.bidder + 2) % s.n;
+}
+
+/** Bu koltuğun kartını kim oynar: açık eşin yerine ihaleyi alan, diğerleri kendisi. */
+export function controllerOf(s: HandState, seat: number): number {
+  return dummyOf(s) === seat ? s.bidder! : seat;
+}
+
 /** Zoruncu: dağıtanın sağındaki oyuncu. */
 export function zoruncuOf(s: HandState): number {
   return (s.dealer + 1) % s.n;
