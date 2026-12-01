@@ -339,7 +339,7 @@ function VariantStats({ variant, stats, meId }: { variant: Variant; stats: Stats
                 {!teams && <th>Barnahçı</th>}
                 <th>Gavaşlayan</th>
                 <th title="Bacağa İş Yazdı ya">Vale</th>
-                <th title="Kızını SİKTİRTİ">Kız</th>
+                <th title="Offf Gızını Siktirtti">Kız</th>
                 <th>Puan</th>
               </tr>
             </thead>
