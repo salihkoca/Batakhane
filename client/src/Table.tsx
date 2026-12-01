@@ -381,7 +381,8 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
                   <CardView
                     key={`${c.suit}${c.rank}`}
                     card={c}
-                    style={{ ...fanStyle(rows.length > 1 ? i - r * rows[0].length : i, row.length), '--i': i } as React.CSSProperties}
+                    // Alt sıra her zaman üst sıranın önünde durur; kartlar iç içe girmez.
+                    style={{ ...fanStyle(rows.length > 1 ? i - r * rows[0].length : i, row.length), zIndex: i + 1, '--i': i } as React.CSSProperties}
                     selected={selected.some((s) => sameCard(s, c))}
                     highlight={revealing && me === g.bidder && g.taken.some((t) => sameCard(t, c))}
                     disabled={g.phase === 'playing' && myTurn && !isLegal(c)}
