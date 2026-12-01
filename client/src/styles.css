@@ -1054,3 +1054,19 @@ tr.t-Gavaşlayan .title { color: #ff8a80; }
   .trick.done.to-left { --cx: -170px; }
   .trick.done.to-right { --cx: 170px; }
 }
+
+/* Telefonda eldeki kartlar iki sıra halinde yelpaze gibi açılır: büyük kartlar,
+   çok üst üste binme, kenarlara doğru eğilip hafifçe aşağı inen kavis. */
+@media (max-width: 640px) {
+  .hand-area { overflow-x: clip; }
+  .hand .card, .hand.two-rows .hand-row { --w: min(25vw, 118px); }
+  .hand .card {
+    margin-left: calc(min(0.6 * var(--w), (100vw - 52px - var(--w)) / max(var(--per) - 1, 1)) - var(--w));
+    transform: translateY(calc(var(--lift, 0px) * 2.6)) rotate(var(--rot, 0deg));
+    transform-origin: 50% 100%;
+  }
+  .hand .card:first-child { margin-left: 0; }
+  .hand.two-rows .hand-row + .hand-row { margin-top: calc(var(--w) * -0.78); }
+  .hand .card.selected, .hand .card.clickable:hover { transform: translateY(calc(var(--lift, 0px) * 2.6 - 14px)) rotate(var(--rot, 0deg)); }
+  .hand-row { padding-bottom: 0; }
+}
