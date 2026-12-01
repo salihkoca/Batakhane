@@ -303,7 +303,8 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
             <div
               key={`${shownTrick.leader}-${shownTrick.plays[0].card.suit}${shownTrick.plays[0].card.rank}-${pl.player}`}
               className={`tcard ${pos(pl.player)} ${shownTrick.winner === pl.player ? 'won' : ''}`}
-              style={{ zIndex: i }}
+              // Atılan kart masaya hafif yamuk düşer (her kart için sabit açı).
+              style={{ zIndex: i, '--tilt': `${((pl.card.rank * 7 + 'SHDC'.indexOf(pl.card.suit) * 5) % 11) - 5}deg` } as React.CSSProperties}
             >
               <CardView card={pl.card} />
             </div>
@@ -520,8 +521,8 @@ function PlayerBox(props: {
 }
 
 /** Eldeki kartları hafif yelpaze şeklinde açar. */
-const SHUFFLE_MS = 2600;
-const DECK = 12;
+const SHUFFLE_MS = 3400;
+const DECK = 16;
 const AWAY: Record<string, [number, number]> = { bottom: [0, 260], top: [0, -240], left: [-320, -40], right: [320, -40] };
 
 /** Masanın ortasında deste: iki kez riffle, sonra kartlar oyunculara uçar. */
@@ -565,6 +566,8 @@ function fanStyle(i: number, n: number) {
   const step = n > 14 ? 1.6 : n > 8 ? 2.2 : 2.8;
   return {
     '--rot': `${off * step}deg`,
+    // Dağıtımda el önce ortada toplu gelir, sonra yelpaze gibi açılır: kartın merkeze uzaklığı.
+    '--off': -off,
     '--lift': `${Math.abs(off) * Math.abs(off) * (n > 14 ? 0.3 : 0.45)}px`,
     '--ovf': n > 17 ? -0.61 : n > 14 ? -0.54 : -0.44,
     zIndex: i,
