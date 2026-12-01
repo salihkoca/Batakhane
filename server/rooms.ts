@@ -389,7 +389,7 @@ export interface RoomView {
     buried: Card[];
     /** Yerde kapalı duran gömü kartı sayısı. */
     kittyCount: number;
-    /** İhaleyi alanın yerden aldığı gömü kartları (sadece ona gösterilir). */
+    /** Gömmeli: koz söylendikten sonra açılıp ihaleyi alana geçen gömü kartları (herkese açık). */
     taken: Card[];
     results: HandResult[];
     specials: (SpecialEvent & { handNo: number })[];
@@ -446,7 +446,8 @@ export function viewFor(room: Room, playerId: string): RoomView {
             bidRange: mySeat >= 0 && h.turn === mySeat && h.phase === 'bidding' ? bidRange(h, mySeat) : null,
             buried: mySeat >= 0 && mySeat === h.bidder ? h.buried : [],
             kittyCount: h.kitty.length,
-            taken: mySeat >= 0 && mySeat === h.bidder ? (h.taken ?? []) : [],
+            // Gömmeli: koz söylendikten sonra açılan gömü herkese görünür.
+            taken: h.taken ?? [],
             results: m.results,
             specials: room.specialLog,
           }

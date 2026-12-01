@@ -146,6 +146,7 @@ const botTimers = new Map<string, NodeJS.Timeout>();
 function botDelay(room: Room): number {
   const h = room.match!.hand;
   if (h.phase === 'bidding' && h.bids.every((b) => b === null)) return 3200; // karma animasyonu
+  if (h.phase === 'playing' && h.current && h.current.plays.length === 0 && h.tricks.length === 0 && h.taken.length > 0) return 2800; // açılan gömü görünsün
   if (h.phase === 'playing' && h.current && h.current.plays.length === 0 && h.tricks.length > 0) return 1600; // el toplanırken beklesinler
   return 900;
 }
