@@ -542,7 +542,8 @@ function useNarrow() {
 function fanStyle(i: number, n: number) {
   const mid = (n - 1) / 2;
   const off = i - mid;
-  const step = n > 14 ? 1.6 : 2.2;
+  // Az kartlı sıralarda (telefondaki iki sıra) yelpaze biraz daha açık durur.
+  const step = n > 14 ? 1.6 : n > 8 ? 2.2 : 2.8;
   return {
     '--rot': `${off * step}deg`,
     '--lift': `${Math.abs(off) * Math.abs(off) * (n > 14 ? 0.3 : 0.45)}px`,
