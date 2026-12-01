@@ -75,7 +75,7 @@ export interface HandState {
   hands: Card[][];
   kitty: Card[];
   buried: Card[];
-  /** Gömmeli: ihaleyi alanın gömdükten sonra yerden aldığı gömü kartları. */
+  /** Gömmeli: koz söylendikten sonra açılıp ihaleyi alana geçen gömü kartları. */
   taken: Card[];
   bids: (Bid | null)[];
   highBid: number | null;
@@ -248,7 +248,7 @@ function finishAuction(s: HandState) {
   }
 }
 
-/** Gömmeli: ihaleyi alan önce elinden 4 kart gömer, sonra yerdeki 4 gömü kartını alır. */
+/** Gömmeli: ihaleyi alan önce elinden 4 kart gömer, sonra kozu söyler, en son yerdeki 4 gömü kartı açılıp ona geçer. */
 export function bury(state: HandState, player: number, cards: Card[]): HandState {
   assertTurn(state, 'burying', player);
   const need = VARIANTS[state.variant].kitty;
@@ -260,10 +260,7 @@ export function bury(state: HandState, player: number, cards: Card[]): HandState
     s.hands[player].splice(i, 1);
     s.buried.push(c);
   }
-  // Gömdükten sonra yerdeki gömü kartlarını eline alır.
-  s.taken = s.kitty.slice();
-  s.hands[player].push(...s.kitty);
-  s.kitty = [];
+  // Gömdükten sonra kozu söyler; yerdeki gömü koz söylendikten sonra açılır (bkz. chooseTrump).
   s.phase = 'trump';
   return s;
 }
@@ -273,6 +270,12 @@ export function chooseTrump(state: HandState, player: number, suit: Suit): HandS
   assertTurn(state, 'trump', player);
   const s = clone(state);
   s.trump = suit;
+  if (s.kitty.length > 0) {
+    // Gömmeli: koz söylendi, yerdeki gömü açılır ve ihaleyi alanın eline geçer.
+    s.taken = s.kitty.slice();
+    s.hands[player].push(...s.kitty);
+    s.kitty = [];
+  }
   startPlay(s, player);
   return s;
 }

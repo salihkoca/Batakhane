@@ -116,6 +116,17 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
   // Biten el: önce tam görünür, sonra kartlar eli alana doğru kayıp kaybolur (soluk el kalmaz).
   const last = g.lastTrick;
   const lastKey = last ? `${g.handNo}:${last.leader}:${last.plays.map((p) => p.card.suit + p.card.rank).join(',')}` : '';
+  // Gömmeli: koz söylenince gömü açılır; açılan kartlar bir süre masanın ortasında görünür.
+  const revealKey = g.phase === 'playing' && g.taken.length > 0 ? `${g.handNo}` : '';
+  const [reveal, setReveal] = useState('');
+  useEffect(() => {
+    if (!revealKey) return;
+    setReveal(revealKey);
+    const t = setTimeout(() => setReveal(''), 2600);
+    return () => clearTimeout(t);
+  }, [revealKey]);
+  const revealing = !!revealKey && reveal === revealKey;
+
   const [collect, setCollect] = useState<{ key: string; stage: 'show' | 'go' | 'gone' }>({ key: lastKey, stage: 'gone' });
   useEffect(() => {
     if (!lastKey) return;
@@ -278,6 +289,14 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
             <span className="kitty-label">Gömü</span>
           </div>
         )}
+        {revealing && !shownTrick && (
+          <div className="kitty-pile open" title="Açılan gömü">
+            {g.taken.map((c, i) => (
+              <CardView key={`${c.suit}${c.rank}`} card={c} small style={{ transform: `translateX(${(i - (g.taken.length - 1) / 2) * 46}px)`, '--i': i } as React.CSSProperties} />
+            ))}
+            <span className="kitty-label">Gömü açıldı · {name(g.bidder!)} aldı</span>
+          </div>
+        )}
 
         <div className={`trick ${!trick && lastVisible ? `done ${collect.stage} to-${pos(last!.winner!)}` : ''}`}>
           {shownTrick?.plays.map((pl, i) => (
@@ -346,7 +365,7 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
           {myTurn && g.phase === 'burying' && (
             <div className="bury-bar">
               <span>
-                Önce elinden {cfg.kitty} kart göm, sonra yerdeki gömüyü alacaksın <b>({selected.length}/{cfg.kitty})</b>
+                Önce elinden {cfg.kitty} kart göm, sonra kozu söyle. Yerdeki gömü koz söylenince açılıp sana geçecek. <b>({selected.length}/{cfg.kitty})</b>
               </span>
               <button className="wood-btn" disabled={selected.length !== cfg.kitty} onClick={() => act({ type: 'bury', cards: selected })}>
                 GÖM
@@ -363,7 +382,7 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
                     card={c}
                     style={{ ...fanStyle(rows.length > 1 ? i - r * rows[0].length : i, row.length), '--i': i } as React.CSSProperties}
                     selected={selected.some((s) => sameCard(s, c))}
-                    highlight={g.phase === 'trump' && g.taken.some((t) => sameCard(t, c))}
+                    highlight={revealing && me === g.bidder && g.taken.some((t) => sameCard(t, c))}
                     disabled={g.phase === 'playing' && myTurn && !isLegal(c)}
                     onClick={myTurn && (g.phase === 'burying' || g.phase === 'playing') ? () => onCard(c) : undefined}
                   />
@@ -371,8 +390,8 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
               </div>
             ))}
           </div>
-          {myTurn && g.phase === 'trump' && g.taken.length > 0 && (
-            <div className="hint">Yerden aldığın gömü: {g.taken.map((c) => cardName(c)).join(', ')} (parlayan kartlar)</div>
+          {revealing && me === g.bidder && (
+            <div className="hint">Gömüden gelen kartlar: {g.taken.map((c) => cardName(c)).join(', ')} (parlayan kartlar)</div>
           )}
           {g.buried.length > 0 && (
             <div className="hint">Gömdüğün kartlar: {g.buried.map((c) => cardName(c)).join(', ')}</div>

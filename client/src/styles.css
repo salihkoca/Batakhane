@@ -1099,3 +1099,16 @@ tr.t-Gavaşlayan .title { color: #ff8a80; }
   .hand .card.selected, .hand .card.clickable:hover { transform: translateY(calc(var(--lift, 0px) * 2.6 - 14px)) rotate(var(--rot, 0deg)); }
   .hand-row { padding-bottom: 0; }
 }
+
+/* Gömmeli: koz söylenince açılan gömü */
+.kitty-pile.open .card { animation: kitty-flip 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--i, 0) * 90ms); }
+.kitty-pile.open .kitty-label { width: 220px; left: -110px; top: 52px; }
+@keyframes kitty-flip { from { rotate: y 90deg; scale: 0.85; opacity: 0.2; } }
+@media (max-width: 640px) {
+  .kitty-pile.open { top: 40%; }
+  .kitty-pile.open .kitty-label { display: block; }
+}
+@media (max-width: 640px) {
+  /* Yelpazenin kavisli alt kenarı alttaki yazıların üstüne binmesin. */
+  .hand.two-rows { padding-bottom: 22px; }
+}
