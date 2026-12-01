@@ -1112,3 +1112,33 @@ tr.t-Gavaşlayan .title { color: #ff8a80; }
   /* Yelpazenin kavisli alt kenarı alttaki yazıların üstüne binmesin. */
   .hand.two-rows { padding-bottom: 22px; }
 }
+
+/* ---------- v5: dağıtım ve el ---------- */
+/* Gömü: karıldıktan sonra kartlar desteden tek tek yerine uçar. */
+.felt.shuffling .kitty-pile:not(.open) .card { animation: kitty-in 0.42s cubic-bezier(0.2, 0.85, 0.25, 1) backwards; }
+.felt.shuffling .kitty-pile:not(.open) .card:nth-child(1) { animation-delay: 1.35s; }
+.felt.shuffling .kitty-pile:not(.open) .card:nth-child(2) { animation-delay: 1.47s; }
+.felt.shuffling .kitty-pile:not(.open) .card:nth-child(3) { animation-delay: 1.59s; }
+.felt.shuffling .kitty-pile:not(.open) .card:nth-child(4) { animation-delay: 1.71s; }
+@keyframes kitty-in { from { translate: 0 110px; scale: 0.8; opacity: 0; } 20% { opacity: 1; } }
+/* Oyunculara dağıtım gömüden sonra, sırayla tur tur. */
+.sd-card { animation-delay: 0.1s, calc(1.85s + var(--d) * 50ms); }
+.felt.shuffling .backs { animation: deal-in-2 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.12) 2.5s both; }
+/* El: önce ortada toplu halde aşağıdan gelir, sonra yelpaze gibi açılır. */
+.hand.deal-in .card { animation: hand-spread 0.75s cubic-bezier(0.25, 0.8, 0.25, 1) both; animation-delay: calc(2.6s + var(--i) * 8ms); }
+@keyframes hand-spread {
+  0% { opacity: 0; translate: calc(var(--off, 0) * var(--w) * 0.5) 180px; scale: 0.62; }
+  40% { opacity: 1; translate: calc(var(--off, 0) * var(--w) * 0.5) 0px; scale: 0.8; }
+  100% { opacity: 1; translate: 0 0; scale: 1; }
+}
+/* Atılan kart masaya hafif yamuk düşer. */
+.tcard .card { rotate: var(--tilt, 0deg); }
+@media (prefers-reduced-motion: reduce) {
+  .hand.deal-in .card, .felt.shuffling .kitty-pile .card { animation-duration: 0.01s; animation-delay: 0s; }
+}
+/* Dağıtılan kartlar düz, hafif dönerek oyuncuya kayar. */
+@keyframes sd-deal {
+  0% { translate: 0 calc(var(--k) * -2px); rotate: 0deg; opacity: 1; scale: 1; }
+  80% { opacity: 1; }
+  100% { translate: var(--dx) var(--dy); rotate: 18deg; opacity: 0; scale: 0.7; }
+}
