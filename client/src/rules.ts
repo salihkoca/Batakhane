@@ -18,7 +18,7 @@ const SON = [
   'Oyun, odayı açanın seçtiği el sayısı kadar sürer. Her elde dağıtma sırası bir sonraki oyuncuya geçer.',
   'Oyun bitince en çok puanı toplayan "Kink", ikinci olan "Barnahçı", sonuncu olan "Gavaşlayan" lakabını alır.',
   'Valesiyle eli alan oyuncuya "Bacağa İş Yazdı ya" kartı verilir.',
-  'Kızını atıp eli alamayan oyuncuya "Kızını SİKTİRTİ" kartı verilir. Elinde o renk olmadığı için atılan kız sayılmaz.',
+  'Kızını atıp eli alamayan oyuncuya "Offf Gızını Siktirtti" kartı verilir. Elinde o renk olmadığı için atılan kız sayılmaz.',
 ];
 
 export const RULES: Record<Variant, RuleSection[]> = {

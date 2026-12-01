@@ -56,7 +56,7 @@ export type SpecialKind = 'bacagaIsYazdi' | 'kiziniSiktirdi';
 
 export const SPECIAL_NAMES: Record<SpecialKind, string> = {
   bacagaIsYazdi: 'Bacağa İş Yazdı ya',
-  kiziniSiktirdi: 'Kızını SİKTİRTİ',
+  kiziniSiktirdi: 'Offf Gızını Siktirtti',
 };
 
 export interface SpecialEvent {

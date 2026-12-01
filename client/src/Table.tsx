@@ -636,7 +636,7 @@ function Scoreboard({
               ))}
             </tr>
             <tr>
-              <td title="Kızını SİKTİRTİ">Kız</td>
+              <td title="Offf Gızını Siktirtti">Kız</td>
               {counts.map((c, i) => (
                 <td key={i}>{c.kizini}</td>
               ))}
@@ -662,7 +662,7 @@ function FinalBoard({ view, run, onLeave }: { view: RoomView; run: Run; onLeave:
               <th>Puan</th>
               <th>Lakap</th>
               <th title="Bacağa İş Yazdı ya">Vale</th>
-              <th title="Kızını SİKTİRTİ">Kız</th>
+              <th title="Offf Gızını Siktirtti">Kız</th>
             </tr>
           </thead>
           <tbody>

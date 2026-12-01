@@ -2,7 +2,7 @@
 
 Arkadaşlarla online gömmeli batak (3 kişi), koz maça (4 kişi) ve eşli batak (4 kişi).
 Oyun sonunda skor tablosu: 1. **Kink**, 2. **Barnahçı**, sonuncu **Gavaşlayan**.
-Vale ile el alana **"Bacağa İş Yazdı ya"**, kızı atıp eli alamayana **"Kızını SİKTİRTİ"** kartı çıkar.
+Vale ile el alana **"Bacağa İş Yazdı ya"**, kızı atıp eli alamayana **"Offf Gızını Siktirtti"** kartı çıkar.
 
 ## Nasıl oynanır
 

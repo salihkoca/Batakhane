@@ -57,7 +57,7 @@ describe('özel kartlar', () => {
     expect(s.specials).toEqual([{ kind: 'bacagaIsYazdi', player: 2, card: c('HJ'), trickIndex: 0 }]);
   });
 
-  it('kız atılıp el alınamazsa → Kızını SİKTİRTİ', () => {
+  it('kız atılıp el alınamazsa → Offf Gızını Siktirtti', () => {
     let s = playing('gommeli', ['SQ H2', 'SK H3', 'S2 H4'], 'H', 0, true);
     s = playCard(s, 0, c('SQ'));
     s = playCard(s, 1, c('SK'));
