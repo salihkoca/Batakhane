@@ -1055,6 +1055,35 @@ tr.t-Gavaşlayan .title { color: #ff8a80; }
   .trick.done.to-right { --cx: 170px; }
 }
 
+/* Eşli ya: ihaleyi alanın eşinin açık kartları */
+.dummy-hand { display: flex; gap: 8px; align-items: flex-start; }
+.dummy-hand.left, .dummy-hand.right { flex-direction: column; gap: 0; }
+.dummy-suit { display: flex; }
+.dummy-suit .card { --w: 52px; --h: 75px; border-radius: 6px; }
+.dummy-suit .card + .card { margin-left: -34px; }
+.dummy-hand.left .dummy-suit + .dummy-suit, .dummy-hand.right .dummy-suit + .dummy-suit { margin-top: -42px; }
+.dummy-hand.playable { filter: drop-shadow(0 0 10px rgba(88, 214, 120, 0.55)); }
+.dummy-suit .card.clickable:hover { transform: translateY(-10px); z-index: 2; }
+@media (max-width: 640px) {
+  .dummy-hand { gap: 6px; }
+  .dummy-suit .card { --w: 40px; --h: 58px; border-radius: 5px; }
+  .dummy-suit .card + .card { margin-left: -26px; }
+  .dummy-hand.left .dummy-suit + .dummy-suit, .dummy-hand.right .dummy-suit + .dummy-suit { margin-top: -32px; }
+}
+.dummy-hand { position: relative; z-index: 4; }
+@media (max-width: 640px) {
+  /* Açık eş üstteyse yan oyuncular biraz aşağı iner, kartlar sığsın. */
+  .felt.dummy-top .opponent.left, .felt.dummy-top .opponent.right { top: calc(40% + 56px); }
+  /* Açık eş yandaysa kutusu küçülür, kartları altında durur. */
+  .felt.dummy-left .opponent.left .pbox, .felt.dummy-right .opponent.right .pbox { width: auto; flex-direction: row; padding: 4px 8px 4px 4px; }
+  .felt.dummy-left .opponent.left .avatar, .felt.dummy-right .opponent.right .avatar { width: 40px; height: 40px; font-size: 1rem; }
+  .felt.dummy-left .opponent.left, .felt.dummy-right .opponent.right { top: 130px; transform: none; }
+  .felt.dummy-left .opponent.left { align-items: flex-start; }
+  .felt.dummy-right .opponent.right { align-items: flex-end; }
+  .dummy-hand.left .dummy-suit, .dummy-hand.right .dummy-suit { height: 26px; }
+  .dummy-hand.left .dummy-suit + .dummy-suit, .dummy-hand.right .dummy-suit + .dummy-suit { margin-top: 0; }
+  .dummy-hand.left .dummy-suit:last-child, .dummy-hand.right .dummy-suit:last-child { height: auto; }
+  .dummy-hand.right { align-items: flex-end; }
 /* Telefonda eldeki kartlar iki sıra halinde yelpaze gibi açılır: büyük kartlar,
    çok üst üste binme, kenarlara doğru eğilip hafifçe aşağı inen kavis. */
 @media (max-width: 640px) {
