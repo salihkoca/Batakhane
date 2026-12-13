@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { _resetRooms, act, addBot, listTables, sendChat, botStep, createRoom, hasBots, removeBot, gameRecord, getRoom, joinRoom, leaveRoom, setHands, setReady, sit, viewFor } from '../server/rooms';
+import { _resetRooms, act, addBot, listTables, sendChat, botStep, createRoom, hasBots, removeBot, gameRecord, syncBidClock, bidTimeout, BID_MS, DEAL_MS, getRoom, joinRoom, leaveRoom, setHands, setReady, sit, viewFor } from '../server/rooms';
 import { VARIANTS, controllerOf } from '../src/engine';
 
 const p = (id: string) => ({ id, name: id.toUpperCase(), connected: true });
@@ -179,5 +179,46 @@ describe('odalar', () => {
     expect(t[1].free).toBe(0);
     open.players.get('d')!.connected = false;
     expect(listTables().map((x) => x.code)).toEqual([full.code]);
+  });
+
+  it('ihale süresi dolunca sunucu pas geçer, ilk ihalede dağıtım süresi eklenir', () => {
+    const room = createRoom(p('a'), 'gommeli', 1);
+    joinRoom(room, p('b'));
+    joinRoom(room, p('c'));
+    for (const id of ['a', 'b', 'c']) setReady(room, id, true);
+    const h = room.match!.hand;
+    syncBidClock(room, 1000);
+    expect(room.bidClock!.deadline).toBe(1000 + BID_MS + DEAL_MS);
+    expect(viewFor(room, 'a').game!.bidMsLeft).not.toBeNull();
+    // Süre dolmadan bir şey olmaz; aynı sıra için saat yeniden başlamaz.
+    expect(bidTimeout(room, 1000 + BID_MS).moved).toBe(false);
+    syncBidClock(room, 5000);
+    expect(room.bidClock!.deadline).toBe(1000 + BID_MS + DEAL_MS);
+    const first = h.turn;
+    expect(bidTimeout(room, 1000 + BID_MS + DEAL_MS).moved).toBe(true);
+    expect(room.match!.hand.bids[first]).toBe('pass');
+    // Sonraki oyuncunun süresi 10 sn (dağıtım payı yok).
+    syncBidClock(room, 20000);
+    expect(room.bidClock!.deadline).toBe(20000 + BID_MS);
+  });
+
+  it('pas geçemeyen oyuncu adına en düşük söz söylenir, sıra bottayken süre işlemez', () => {
+    const room = createRoom(p('a'), 'kozmaca', 1);
+    for (const id of ['b', 'c', 'd']) joinRoom(room, p(id));
+    for (const id of ['a', 'b', 'c', 'd']) setReady(room, id, true);
+    const h = room.match!.hand;
+    syncBidClock(room, 0);
+    const seat = h.turn;
+    expect(bidTimeout(room, BID_MS + DEAL_MS).moved).toBe(true);
+    expect(room.match!.hand.bids[seat]).toBe(4);
+
+    const r2 = createRoom(p('x'), 'gommeli', 1);
+    addBot(r2, 'x');
+    addBot(r2, 'x');
+    setReady(r2, 'x', true);
+    while (r2.seats[r2.match!.hand.turn] === 'x' && r2.match!.hand.phase === 'bidding') act(r2, 'x', { type: 'bid', bid: 'pass' });
+    syncBidClock(r2, 0);
+    expect(r2.match!.hand.phase).toBe('bidding');
+    expect(r2.bidClock).toBeNull();
   });
 });

@@ -31,6 +31,11 @@ export interface Player {
   bot?: boolean;
 }
 
+/** İhale/söz için süre (ms). Süre dolunca pas geçilir; pas geçemeyen en düşük ihaleyi söyler. */
+export const BID_MS = 10_000;
+/** El başında karma ve dağıtım animasyonu (istemcideki SHUFFLE_MS ile aynı). */
+export const DEAL_MS = 3_400;
+
 const BOT_NAMES = ['Bot Rıza', 'Bot Cemil', 'Bot Nuri', 'Bot Hayri'];
 export const isBot = (room: Room, id: string | null) => !!id && !!room.players.get(id)?.bot;
 export const hasBots = (room: Room) => room.seats.some((id) => isBot(room, id));
@@ -53,6 +58,8 @@ export interface Room {
   /** Oda sohbeti (son mesajlar). */
   chat: ChatMessage[];
   createdAt: number;
+  /** İhale süresi: sıradaki insan oyuncunun ne zamana kadar ihale/söz söylemesi gerektiği. */
+  bidClock?: { key: string; deadline: number } | null;
 }
 
 export interface ChatMessage {
@@ -262,6 +269,38 @@ export function botStep(room: Room): { moved: boolean; finished: boolean } {
   return { moved: true, finished: act(room, id!, botAction(m.hand, m.hand.turn)) };
 }
 
+/**
+ * İhale süresini sıradaki oyuncuya göre günceller. İhale aşamasında sıra bir insandaysa
+ * yeni sıra için 10 sn başlatır (elin ilk ihalesinde dağıtım animasyonu kadar fazladan).
+ * Sıra değişmediyse süreyi olduğu gibi bırakır.
+ */
+export function syncBidClock(room: Room, now = Date.now()): void {
+  const m = room.match;
+  const h = m?.hand;
+  if (!m || !h || room.finishedAt || h.phase !== 'bidding' || isBot(room, room.seats[h.turn])) {
+    room.bidClock = null;
+    return;
+  }
+  const key = `${m.handNo}:${h.turn}:${JSON.stringify(h.bids)}`;
+  if (room.bidClock?.key === key) return;
+  const first = h.bids.every((b) => b === null);
+  room.bidClock = { key, deadline: now + BID_MS + (first ? DEAL_MS : 0) };
+}
+
+/** Süre dolduysa sıradaki oyuncu adına pas geçer (pas geçemiyorsa en düşük ihaleyi söyler). */
+export function bidTimeout(room: Room, now = Date.now()): { moved: boolean; finished: boolean } {
+  const m = room.match;
+  const h = m?.hand;
+  const clock = room.bidClock;
+  if (!m || !h || !clock || now < clock.deadline || h.phase !== 'bidding') return { moved: false, finished: false };
+  if (clock.key !== `${m.handNo}:${h.turn}:${JSON.stringify(h.bids)}`) return { moved: false, finished: false };
+  const id = room.seats[h.turn];
+  if (!id) return { moved: false, finished: false };
+  const r = bidRange(h, h.turn);
+  room.bidClock = null;
+  return { moved: true, finished: act(room, id, { type: 'bid', bid: r.canPass ? 'pass' : r.min }) };
+}
+
 /** Hazır / hazır değil. Masadaki herkes hazır olunca oyun başlar; başladıysa true döner. */
 export function setReady(room: Room, playerId: string, ready: boolean): boolean {
   if (running(room)) throw new RoomError('Oyun zaten sürüyor');
@@ -398,6 +437,8 @@ export interface RoomView {
     /** Sıradaki kartı oynayacak koltuk (açık eşin sırasında ihaleyi alan). */
     actor: number;
     bidRange: BidRange | null;
+    /** İhale süresinden kalan (ms), bu görünüm hazırlandığı anda. Süre yoksa null. */
+    bidMsLeft: number | null;
     buried: Card[];
     /** Yerde kapalı duran gömü kartı sayısı. */
     kittyCount: number;
@@ -461,6 +502,7 @@ export function viewFor(room: Room, playerId: string): RoomView {
             dummyHand: dummyOf(h) !== null ? h.hands[dummyOf(h)!] : [],
             actor: controllerOf(h, h.turn),
             bidRange: mySeat >= 0 && h.turn === mySeat && h.phase === 'bidding' ? bidRange(h, mySeat) : null,
+            bidMsLeft: room.bidClock ? Math.max(0, room.bidClock.deadline - Date.now()) : null,
             buried: mySeat >= 0 && mySeat === h.bidder ? h.buried : [],
             kittyCount: h.kitty.length,
             // Gömmeli: koz söylendikten sonra açılan gömü herkese görünür.

@@ -1084,6 +1084,7 @@ tr.t-Gavaşlayan .title { color: #ff8a80; }
   .dummy-hand.left .dummy-suit + .dummy-suit, .dummy-hand.right .dummy-suit + .dummy-suit { margin-top: 0; }
   .dummy-hand.left .dummy-suit:last-child, .dummy-hand.right .dummy-suit:last-child { height: auto; }
   .dummy-hand.right { align-items: flex-end; }
+}
 /* Telefonda eldeki kartlar iki sıra halinde yelpaze gibi açılır: büyük kartlar,
    çok üst üste binme, kenarlara doğru eğilip hafifçe aşağı inen kavis. */
 @media (max-width: 640px) {
@@ -1141,4 +1142,18 @@ tr.t-Gavaşlayan .title { color: #ff8a80; }
   0% { translate: 0 calc(var(--k) * -2px); rotate: 0deg; opacity: 1; scale: 1; }
   80% { opacity: 1; }
   100% { translate: var(--dx) var(--dy); rotate: 18deg; opacity: 0; scale: 0.7; }
+}
+
+/* İhale süresi geri sayımı: son 5 saniyede kırmızı ve nabız gibi atar */
+.bid-timer {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 1.9em; height: 1.9em; margin-left: 8px; padding: 0 4px;
+  border-radius: 999px; background: #fff; color: #1b1b1b;
+  font-weight: 800; font-variant-numeric: tabular-nums; vertical-align: middle;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25);
+}
+.bid-timer.late { background: #e0262b; color: #fff; animation: bid-timer-pulse 1s ease-in-out infinite; }
+@keyframes bid-timer-pulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 2px rgba(224, 38, 43, 0.4); }
+  50% { transform: scale(1.18); box-shadow: 0 0 0 6px rgba(224, 38, 43, 0.25); }
 }
