@@ -47,6 +47,8 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
   useEffect(() => {
     if (g.specials.length > seenSpecials.current) {
       const e = g.specials[g.specials.length - 1];
+      // "Bacağa İş Yazdı ya" çıkınca Salih'in ses kaydı masadaki herkese çalar.
+      if (g.specials.slice(seenSpecials.current).some((x) => x.kind === 'bacagaIsYazdi')) playClip('bacak');
       setBanner({
         title: SPECIAL_NAMES[e.kind],
         who: name(e.player),
