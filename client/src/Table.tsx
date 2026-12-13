@@ -136,6 +136,13 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
       </span>
     ) : null;
 
+  // Oyun bitince "oyun sonu" sesi bir kez çalar (biten oyuna sonradan girene çalmaz).
+  const wasFinished = useRef(view.finished);
+  useEffect(() => {
+    if (view.finished && !wasFinished.current) playClip('son');
+    wasFinished.current = view.finished;
+  }, [view.finished]);
+
   const freshHand = g.phase === 'bidding' && view.seats.every((s) => s.bid === null) && g.currentTrick === null;
   useEffect(() => {
     if (view.finished || !freshHand) return;
