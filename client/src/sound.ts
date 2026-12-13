@@ -105,7 +105,7 @@ export function playShuffle(dealCount: number) {
 // Ses kayıtları (client/public/sounds):
 // kink: Ağır Gömmeli'de 13 ve üstü ihale, Koz Maça'da 13 söz söylenince çalar.
 // artirma: ihalede bir oyuncu öncekinin söylediğini artırınca çalar ("ne dersen bir fazlası").
-export type Clip = 'kink' | 'artirma' | 'sure' | 'as';
+export type Clip = 'kink' | 'artirma' | 'sure' | 'as' | 'son';
 const clips = new Map<Clip, Promise<AudioBuffer | null>>();
 function loadClip(c: AudioContext, name: Clip): Promise<AudioBuffer | null> {
   let p = clips.get(name);
@@ -138,5 +138,5 @@ export function playClip(name: Clip) {
 /** Kayıtları önceden indirir, ilk çalışta gecikme olmasın. */
 export function preloadClips() {
   const c = audio();
-  if (c) for (const n of ['kink', 'artirma', 'sure', 'as'] as Clip[]) void loadClip(c, n);
+  if (c) for (const n of ['kink', 'artirma', 'sure', 'as', 'son'] as Clip[]) void loadClip(c, n);
 }
