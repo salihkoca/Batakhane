@@ -106,6 +106,36 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
     else if (raise) playClip('artirma');
   }, [bidKeys.join('|')]);
 
+  // İhale süresi: sunucu kalan süreyi gönderir, burada yerel saatle geri sayılır.
+  // Son 5 saniyede sayaç kırmızı olur ve "dur dur dur" sesi masadaki herkese bir kez çalar.
+  const bidDeadline = useRef<number | null>(null);
+  const [now, setNow] = useState(() => performance.now());
+  useEffect(() => {
+    bidDeadline.current = g.bidMsLeft === null ? null : performance.now() + g.bidMsLeft;
+    setNow(performance.now());
+  }, [view]);
+  const bidClockOn = g.phase === 'bidding' && g.bidMsLeft !== null && !view.finished;
+  useEffect(() => {
+    if (!bidClockOn) return;
+    const t = setInterval(() => setNow(performance.now()), 200);
+    return () => clearInterval(t);
+  }, [bidClockOn]);
+  const msLeft = bidClockOn && bidDeadline.current !== null ? Math.max(0, bidDeadline.current - now) : null;
+  const secsLeft = msLeft === null ? null : Math.min(10, Math.ceil(msLeft / 1000));
+  const warnKey = `${g.handNo}:${g.turn}:${view.seats.map((s) => s.bid).join(',')}`;
+  const warned = useRef<string | null>(null);
+  useEffect(() => {
+    if (secsLeft === null || secsLeft > 5 || secsLeft === 0 || warned.current === warnKey) return;
+    warned.current = warnKey;
+    playClip('sure');
+  }, [secsLeft, warnKey]);
+  const timer =
+    secsLeft !== null && shuffling === null ? (
+      <span className={`bid-timer${secsLeft <= 5 ? ' late' : ''}`} aria-label={`${secsLeft} saniye kaldı`}>
+        {secsLeft}
+      </span>
+    ) : null;
+
   const freshHand = g.phase === 'bidding' && view.seats.every((s) => s.bid === null) && g.currentTrick === null;
   useEffect(() => {
     if (view.finished || !freshHand) return;
@@ -344,11 +374,16 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
           )}
         </div>
 
-        <div className={`status ${myTurn || dummyTurn ? 'mine' : ''}`}>{shuffling !== null ? `${name(g.dealer)} kartları karıyor...` : phaseText()}</div>
+        <div className={`status ${myTurn || dummyTurn ? 'mine' : ''}`}>{shuffling !== null ? `${name(g.dealer)} kartları karıyor...` : phaseText()}
+          {timer}
+        </div>
 
         {myTurn && shuffling === null && g.phase === 'bidding' && range && (
           <div className="pick-modal" role="dialog" aria-label={cfg.auction ? 'İhale seçimi' : 'Söz seçimi'}>
-            <div className="pick-head">{cfg.auction ? 'İHALE SEÇİMİ' : 'SÖZ SEÇİMİ'}</div>
+            <div className="pick-head">
+              {cfg.auction ? 'İHALE SEÇİMİ' : 'SÖZ SEÇİMİ'}
+              {timer}
+            </div>
             <div className="pick-body">
               {range.forced && (
                 <p className="pick-note">

@@ -31,6 +31,8 @@ import {
   botStep,
   hasBots,
   removeBot,
+  syncBidClock,
+  bidTimeout,
 } from './rooms';
 import { computeStats } from './stats';
 import { Store, User, openStore } from './store';
@@ -133,9 +135,37 @@ io.use(async (socket, next) => {
 
 /** Odadaki herkese kendi görünümünü gönderir, sıra bottaysa onun hamlesini zamanlar. */
 async function broadcast(room: Room) {
+  syncBidClock(room);
   const sockets = await io.in(room.code).fetchSockets();
   for (const s of sockets) s.emit('room:state', viewFor(room, (s.data as Session).user.id));
   scheduleBot(room);
+  scheduleBidClock(room);
+}
+
+// ---------- İhale süresi ----------
+// Sıradaki insan oyuncu 10 sn içinde ihale/söz söylemezse sunucu onun adına pas geçer.
+const bidTimers = new Map<string, NodeJS.Timeout>();
+
+function scheduleBidClock(room: Room) {
+  const old = bidTimers.get(room.code);
+  if (old) clearTimeout(old);
+  bidTimers.delete(room.code);
+  const clock = room.bidClock;
+  if (!clock) return;
+  bidTimers.set(
+    room.code,
+    setTimeout(async () => {
+      bidTimers.delete(room.code);
+      try {
+        const { moved, finished } = bidTimeout(room);
+        if (!moved) return;
+        await saveIfFinished(room, finished);
+        await broadcast(room);
+      } catch (e) {
+        console.error('Süre dolunca ihale yapılamadı', e);
+      }
+    }, Math.max(0, clock.deadline - Date.now()) + 50),
+  );
 }
 
 // ---------- Botlar ----------
