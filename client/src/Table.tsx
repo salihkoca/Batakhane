@@ -200,6 +200,13 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
     asSeen.current = lastKey;
     const lead = last.plays[0];
     if (tricksDone === 1 && lead.card.rank === 14 && last.winner === lead.player) playClip('as');
+    // "Yarmayın": el 8 ve altı bir kartla alınınca çalar. Aynı turda kız sikildiyse kız sesinden sonra çalar.
+    const win = last.plays.find((p) => p.player === last.winner);
+    if (win && win.card.rank <= 8) {
+      const kiz = g.specials.some((x) => x.kind === 'kiziniSiktirdi' && x.handNo === g.handNo && x.trickIndex === tricksDone - 1);
+      if (kiz) setTimeout(() => playClip('yarma'), 3700);
+      else playClip('yarma');
+    }
   }, [lastKey]);
   // Gömmeli: koz söylenince gömü açılır; açılan kartlar bir süre masanın ortasında görünür.
   const revealKey = g.phase === 'playing' && g.taken.length > 0 ? `${g.handNo}` : '';
