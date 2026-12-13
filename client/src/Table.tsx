@@ -6,7 +6,7 @@ import { SPECIAL_NAMES, VARIANT_NAMES, VARIANTS } from '../../src/engine';
 import { CardBack, CardBackView, CardView, SUIT_SYMBOL } from './CardView';
 import { Chat } from './Chat';
 import type { Run } from './socket';
-import { playShuffle, setSoundOn, soundOn } from './sound';
+import { playKink, playShuffle, preloadKink, setSoundOn, soundOn } from './sound';
 
 const POSITIONS: Record<number, string[]> = {
   3: ['bottom', 'right', 'left'],
@@ -76,6 +76,25 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
   // Yeni el: karma animasyonu ve sesi (oyuna sonradan bağlanınca el ortasında oynatılmaz)
   const [shuffling, setShuffling] = useState<number | null>(null);
   const [sound, setSound] = useState(soundOn);
+  // Ağır Gömmeli'de 13 ve üstü ihale, Koz Maça'da 13 söz söylenince "Kink" kaydı çalar.
+  // Odaya sonradan girince önceki ihaleler için çalmaz.
+  const kinkSeen = useRef<Set<string> | null>(null);
+  const kinkKeys = view.seats
+    .filter((s) => typeof s.bid === 'number' && (view.variant === 'gommeli' ? s.bid >= 13 : view.variant === 'kozmaca' && s.bid === 13))
+    .map((s) => `${g.handNo}:${s.seat}:${s.bid}`);
+  useEffect(() => {
+    preloadKink();
+  }, []);
+  useEffect(() => {
+    if (!kinkSeen.current) {
+      kinkSeen.current = new Set(kinkKeys);
+      return;
+    }
+    const fresh = kinkKeys.filter((k) => !kinkSeen.current!.has(k));
+    fresh.forEach((k) => kinkSeen.current!.add(k));
+    if (fresh.length) playKink();
+  }, [kinkKeys.join('|')]);
+
   const freshHand = g.phase === 'bidding' && view.seats.every((s) => s.bid === null) && g.currentTrick === null;
   useEffect(() => {
     if (view.finished || !freshHand) return;
