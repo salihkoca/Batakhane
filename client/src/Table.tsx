@@ -176,6 +176,15 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
   // Biten el: önce tam görünür, sonra kartlar eli alana doğru kayıp kaybolur (soluk el kalmaz).
   const last = g.lastTrick;
   const lastKey = last ? `${g.handNo}:${last.leader}:${last.plays.map((p) => p.card.suit + p.card.rank).join(',')}` : '';
+  // "Asa iş yazdı": elin ilk turunda As ile açılıp o tur As ile alınınca çalar.
+  const tricksDone = view.seats.reduce((a, s) => a + s.tricksWon, 0);
+  const asSeen = useRef<string | null>(lastKey);
+  useEffect(() => {
+    if (!last || lastKey === asSeen.current) return;
+    asSeen.current = lastKey;
+    const lead = last.plays[0];
+    if (tricksDone === 1 && lead.card.rank === 14 && last.winner === lead.player) playClip('as');
+  }, [lastKey]);
   // Gömmeli: koz söylenince gömü açılır; açılan kartlar bir süre masanın ortasında görünür.
   const revealKey = g.phase === 'playing' && g.taken.length > 0 ? `${g.handNo}` : '';
   const [reveal, setReveal] = useState('');
