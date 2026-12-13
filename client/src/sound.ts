@@ -101,3 +101,37 @@ export function playShuffle(dealCount: number) {
   if (c.state === 'running') go();
   else c.resume().then(() => c.state === 'running' && go(), () => {});
 }
+
+// "Kink" ses kaydı: Ağır Gömmeli'de 13 ve üstü ihale, Koz Maça'da 13 söz söylenince çalar.
+let kinkBuf: Promise<AudioBuffer | null> | null = null;
+function loadKink(c: AudioContext): Promise<AudioBuffer | null> {
+  if (!kinkBuf) {
+    kinkBuf = fetch('/sounds/kink.mp3')
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .then((b) => new Promise<AudioBuffer>((ok, bad) => c.decodeAudioData(b, ok, bad)))
+      .catch(() => {
+        kinkBuf = null;
+        return null;
+      });
+  }
+  return kinkBuf;
+}
+
+export function playKink() {
+  if (!soundOn()) return;
+  const c = audio();
+  if (!c) return;
+  void loadKink(c).then((buf) => {
+    if (!buf) return;
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.connect(c.destination);
+    src.start();
+  });
+}
+
+/** Ses motoru uyanınca kaydı önceden indirir, ilk çalışta gecikme olmasın. */
+export function preloadKink() {
+  const c = audio();
+  if (c) void loadKink(c);
+}
