@@ -102,26 +102,31 @@ export function playShuffle(dealCount: number) {
   else c.resume().then(() => c.state === 'running' && go(), () => {});
 }
 
-// "Kink" ses kaydı: Ağır Gömmeli'de 13 ve üstü ihale, Koz Maça'da 13 söz söylenince çalar.
-let kinkBuf: Promise<AudioBuffer | null> | null = null;
-function loadKink(c: AudioContext): Promise<AudioBuffer | null> {
-  if (!kinkBuf) {
-    kinkBuf = fetch('/sounds/kink.mp3')
+// Ses kayıtları (client/public/sounds):
+// kink: Ağır Gömmeli'de 13 ve üstü ihale, Koz Maça'da 13 söz söylenince çalar.
+// artirma: ihalede bir oyuncu öncekinin söylediğini artırınca çalar ("ne dersen bir fazlası").
+export type Clip = 'kink' | 'artirma';
+const clips = new Map<Clip, Promise<AudioBuffer | null>>();
+function loadClip(c: AudioContext, name: Clip): Promise<AudioBuffer | null> {
+  let p = clips.get(name);
+  if (!p) {
+    p = fetch(`/sounds/${name}.mp3`)
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
       .then((b) => new Promise<AudioBuffer>((ok, bad) => c.decodeAudioData(b, ok, bad)))
       .catch(() => {
-        kinkBuf = null;
+        clips.delete(name);
         return null;
       });
+    clips.set(name, p);
   }
-  return kinkBuf;
+  return p;
 }
 
-export function playKink() {
+export function playClip(name: Clip) {
   if (!soundOn()) return;
   const c = audio();
   if (!c) return;
-  void loadKink(c).then((buf) => {
+  void loadClip(c, name).then((buf) => {
     if (!buf) return;
     const src = c.createBufferSource();
     src.buffer = buf;
@@ -130,8 +135,8 @@ export function playKink() {
   });
 }
 
-/** Ses motoru uyanınca kaydı önceden indirir, ilk çalışta gecikme olmasın. */
-export function preloadKink() {
+/** Kayıtları önceden indirir, ilk çalışta gecikme olmasın. */
+export function preloadClips() {
   const c = audio();
-  if (c) void loadKink(c);
+  if (c) for (const n of ['kink', 'artirma'] as Clip[]) void loadClip(c, n);
 }
