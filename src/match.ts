@@ -18,6 +18,8 @@ export interface MatchState {
   variant: Variant;
   players: string[];
   handsTotal: number;
+  /** Puanlı oyun: biri (eşlide bir takım) bu puana ulaşınca oyun biter. null ise el sayısı kadar oynanır. */
+  targetScore: number | null;
   handNo: number; // 0'dan başlar, tamamlanan el sayısı
   dealer: number;
   hand: HandState;
@@ -33,6 +35,7 @@ export function createMatch(
   players: string[],
   handsTotal = DEFAULT_HANDS,
   rng: () => number = Math.random,
+  targetScore: number | null = null,
 ): MatchState {
   const n = VARIANTS[variant].players;
   if (players.length !== n) throw new Error(`${n} oyuncu gerekli`);
@@ -40,6 +43,7 @@ export function createMatch(
     variant,
     players: players.slice(),
     handsTotal,
+    targetScore,
     handNo: 0,
     dealer: 0,
     hand: dealHand(variant, 0, rng),
@@ -74,7 +78,8 @@ export function advance(m: MatchState, hand: HandState, rng: () => number = Math
   });
   s.totals = s.totals.map((t, i) => t + scores[i]);
   s.handNo++;
-  if (s.handNo >= s.handsTotal) {
+  const done = s.targetScore !== null ? Math.max(...s.totals) >= s.targetScore : s.handNo >= s.handsTotal;
+  if (done) {
     s.finished = true;
     return s;
   }

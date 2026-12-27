@@ -21,6 +21,7 @@ import {
   joinRoom,
   leaveRoom,
   setHands,
+  setTarget,
   setReady,
   sit,
   stand,
@@ -272,6 +273,7 @@ io.on('connection', (socket: Socket) => {
 
   socket.on('room:sit', (p: { seat: number }, ack: Ack) => handle(ack, inRoom((r) => sit(r, session.user.id, Number(p?.seat)))));
   socket.on('room:stand', (_p: unknown, ack: Ack) => handle(ack, inRoom((r) => stand(r, session.user.id))));
+  socket.on('room:target', (p: { target: number }, ack: Ack) => handle(ack, inRoom((r) => setTarget(r, session.user.id, p?.target))));
   socket.on('room:hands', (p: { hands: number }, ack: Ack) => handle(ack, inRoom((r) => setHands(r, session.user.id, p?.hands))));
   socket.on('room:addBot', (p: { seat?: number }, ack: Ack) =>
     handle(ack, inRoom((r) => addBot(r, session.user.id, p?.seat === undefined ? undefined : Number(p.seat)))),

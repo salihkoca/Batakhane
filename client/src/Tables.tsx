@@ -50,7 +50,7 @@ export function TablesPanel({ variant, onJoin }: { variant?: Variant; onJoin: (c
                   </span>
                 </div>
                 <span className={`tl-state ${joinable ? 'on' : ''}`}>
-                  {t.playing ? `Oyunda · ${t.handNo}/${t.handsTotal}` : t.free > 0 ? `${t.seats - t.free}/${t.seats} · ${t.free} yer boş` : 'Dolu'}
+                  {t.playing ? `Oyunda · ${t.targetScore ? `${t.handNo}. el · ${t.targetScore} puan` : `${t.handNo}/${t.handsTotal}`}` : t.free > 0 ? `${t.seats - t.free}/${t.seats} · ${t.free} yer boş` : 'Dolu'}
                 </span>
                 <button className={joinable ? 'primary' : ''} onClick={() => onJoin(t.code)}>
                   {joinable ? 'Masaya katıl' : 'İzle'}

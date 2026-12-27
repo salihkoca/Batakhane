@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { _resetRooms, act, addBot, listTables, sendChat, botStep, createRoom, hasBots, removeBot, gameRecord, syncBidClock, bidTimeout, BID_MS, DEAL_MS, getRoom, joinRoom, leaveRoom, setHands, setReady, sit, viewFor } from '../server/rooms';
+import { _resetRooms, act, addBot, listTables, sendChat, botStep, createRoom, hasBots, removeBot, setTarget, gameRecord, syncBidClock, bidTimeout, BID_MS, DEAL_MS, getRoom, joinRoom, leaveRoom, setHands, setReady, sit, viewFor } from '../server/rooms';
 import { VARIANTS, controllerOf } from '../src/engine';
 
 const p = (id: string) => ({ id, name: id.toUpperCase(), connected: true });
@@ -220,5 +220,23 @@ describe('odalar', () => {
     syncBidClock(r2, 0);
     expect(r2.match!.hand.phase).toBe('bidding');
     expect(r2.bidClock).toBeNull();
+  });
+
+  it('puanlı oyun seçilir; el sayısı seçilince puanlı oyun kalkar', () => {
+    const room = createRoom(p('a'), 'gommeli');
+    expect(room.handsTotal).toBe(11);
+    joinRoom(room, p('b'));
+    expect(() => setTarget(room, 'b', 100)).toThrow();
+    expect(() => setTarget(room, 'a', 90)).toThrow();
+    setTarget(room, 'a', 100);
+    expect(viewFor(room, 'a').targetScore).toBe(100);
+    joinRoom(room, p('c'));
+    for (const id of ['a', 'b', 'c']) setReady(room, id, true);
+    expect(room.match!.targetScore).toBe(100);
+    const r2 = createRoom(p('x'), 'kozmaca');
+    setTarget(r2, 'x', 75);
+    setHands(r2, 'x', 5);
+    expect(r2.targetScore).toBeNull();
+    expect(r2.handsTotal).toBe(5);
   });
 });

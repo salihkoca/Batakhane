@@ -100,16 +100,34 @@ export function Lobby({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
 
       <div className="lobby-settings">
         <label>
-          El sayısı
-          <select value={view.handsTotal} disabled={!isHost} onChange={(e) => run('room:hands', { hands: Number(e.target.value) })}>
-            {[3, 6, 9, 12, 15, 18, 24].map((n) => (
-              <option key={n} value={n}>
-                {n} el
-              </option>
-            ))}
+          Oyun
+          <select
+            value={view.targetScore ? `p${view.targetScore}` : `h${view.handsTotal}`}
+            disabled={!isHost}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v[0] === 'p') run('room:target', { target: Number(v.slice(1)) });
+              else run('room:hands', { hands: Number(v.slice(1)) });
+            }}
+          >
+            <optgroup label="El sayılı">
+              {[1, 3, 5, 7, 9, 11].map((n) => (
+                <option key={n} value={`h${n}`}>
+                  {n} el
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Puanlı (ilk ulaşan kazanır)">
+              {[75, 100, 120].map((n) => (
+                <option key={n} value={`p${n}`}>
+                  {n} puan
+                </option>
+              ))}
+            </optgroup>
+            {!view.targetScore && ![1, 3, 5, 7, 9, 11].includes(view.handsTotal) && <option value={`h${view.handsTotal}`}>{view.handsTotal} el</option>}
           </select>
         </label>
-        {!isHost && <span className="hint">El sayısını odayı açan seçer.</span>}
+        {!isHost && <span className="hint">Oyun türünü odayı açan seçer.</span>}
         {view.spectators.length > 0 && <span className="hint">İzleyenler: {view.spectators.join(', ')}</span>}
       </div>
       <Chat view={view} run={run} mode="panel" />

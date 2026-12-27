@@ -15,7 +15,7 @@ const ORTAK_OYUN = [
 ];
 
 const SON = [
-  'Oyun, odayı açanın seçtiği el sayısı kadar sürer. Her elde dağıtma sırası bir sonraki oyuncuya geçer.',
+  'Oyun, odayı açanın seçtiği türe göre sürer: el sayılı oyunda (1, 3, 5, 7, 9 ya da 11 el) o kadar el oynanır; puanlı oyunda (75, 100 ya da 120 puan) bir el bitiminde biri (Eşli ya’da bir takım) hedef puana ulaşınca oyun biter. Her elde dağıtma sırası bir sonraki oyuncuya geçer.',
   'Oyun bitince en çok puanı toplayan "Kink", ikinci olan "Barnahçı", sonuncu olan "Gavaşlayan" lakabını alır.',
   'Valesiyle eli alan oyuncuya "Bacağa İş Yazdı ya" kartı verilir.',
   'Kızını atıp eli alamayan oyuncuya "Offf Gızını Siktirtti" kartı verilir. Elinde o renk olmadığı için atılan kız sayılmaz.',

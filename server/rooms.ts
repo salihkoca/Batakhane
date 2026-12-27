@@ -44,6 +44,8 @@ export interface Room {
   code: string;
   variant: Variant;
   handsTotal: number;
+  /** Puanlı oyun hedefi (75, 100, 120). null ise el sayılı oyun. */
+  targetScore: number | null;
   hostId: string;
   players: Map<string, Player>;
   seats: (string | null)[];
@@ -84,8 +86,12 @@ export class RoomError extends Error {}
 
 const rooms = new Map<string, Room>();
 
+export const HAND_OPTIONS = [1, 3, 5, 7, 9, 11];
+export const TARGET_OPTIONS = [75, 100, 120];
+export const DEFAULT_ROOM_HANDS = 11;
+
 function clampHands(n: unknown): number {
-  return Math.max(1, Math.min(60, Math.floor(Number(n)) || 12));
+  return Math.max(1, Math.min(60, Math.floor(Number(n)) || DEFAULT_ROOM_HANDS));
 }
 
 const running = (room: Room) => !!room.match && !room.finishedAt;
@@ -105,13 +111,14 @@ export function getRoom(code: string): Room {
   return r;
 }
 
-export function createRoom(host: Player, variant: Variant, handsTotal = 12): Room {
+export function createRoom(host: Player, variant: Variant, handsTotal = DEFAULT_ROOM_HANDS): Room {
   if (!VARIANTS[variant]) throw new RoomError('Bilinmeyen oyun');
   const hands = clampHands(handsTotal);
   const room: Room = {
     code: newCode(),
     variant,
     handsTotal: hands,
+    targetScore: null,
     hostId: host.id,
     players: new Map([[host.id, host]]),
     seats: Array(VARIANTS[variant].players).fill(null),
@@ -183,6 +190,16 @@ export function setHands(room: Room, playerId: string, hands: unknown): void {
   if (playerId !== room.hostId) throw new RoomError('El sayısını sadece odayı açan değiştirebilir');
   if (running(room)) throw new RoomError('Oyun sürerken değiştirilemez');
   room.handsTotal = clampHands(hands);
+  room.targetScore = null;
+}
+
+/** Puanlı oyun: 75, 100 ya da 120 puana ilk ulaşan kazanır. */
+export function setTarget(room: Room, playerId: string, target: unknown): void {
+  if (playerId !== room.hostId) throw new RoomError('Oyun türünü sadece odayı açan değiştirebilir');
+  if (running(room)) throw new RoomError('Oyun sürerken değiştirilemez');
+  const t = Number(target);
+  if (!TARGET_OPTIONS.includes(t)) throw new RoomError('Geçersiz puan');
+  room.targetScore = t;
 }
 
 /** Sohbete mesaj yazar. Odada olan herkes (izleyenler de) yazabilir. */
@@ -209,6 +226,7 @@ export interface OpenTable {
   playing: boolean;
   handNo: number;
   handsTotal: number;
+  targetScore: number | null;
   createdAt: number;
 }
 
@@ -228,8 +246,9 @@ export function listTables(): OpenTable[] {
       free: room.seats.filter((x) => x === null).length,
       bots: room.seats.filter((id) => isBot(room, id)).length,
       playing: running(room),
-      handNo: room.match ? Math.min(room.match.handNo + 1, room.handsTotal) : 0,
+      handNo: room.match ? (room.targetScore ? room.match.handNo + 1 : Math.min(room.match.handNo + 1, room.handsTotal)) : 0,
       handsTotal: room.handsTotal,
+      targetScore: room.targetScore,
       createdAt: room.createdAt,
     });
   }
@@ -318,7 +337,7 @@ export function startGame(room: Room): void {
   if (running(room)) throw new RoomError('Oyun zaten sürüyor');
   if (room.seats.some((s) => s === null)) throw new RoomError('Bütün koltuklar dolmalı');
   const names = room.seats.map((id) => room.players.get(id!)!.name);
-  room.match = createMatch(room.variant, names, room.handsTotal);
+  room.match = createMatch(room.variant, names, room.handsTotal, Math.random, room.targetScore);
   room.lastTrick = null;
   room.specialLog = [];
   room.finishedAt = null;
@@ -410,6 +429,7 @@ export interface RoomView {
   code: string;
   variant: Variant;
   handsTotal: number;
+  targetScore: number | null;
   hostId: string;
   me: string;
   mySeat: number;
@@ -460,6 +480,7 @@ export function viewFor(room: Room, playerId: string): RoomView {
     code: room.code,
     variant: room.variant,
     handsTotal: room.handsTotal,
+    targetScore: room.targetScore,
     hostId: room.hostId,
     me: playerId,
     mySeat,
