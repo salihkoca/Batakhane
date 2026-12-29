@@ -16,6 +16,7 @@ import {
   startHand,
 } from '../src/engine';
 import { advance, createMatch, standings } from '../src/match';
+import { botAction } from '../src/bot';
 
 const c = (s: string): Card => {
   const suit = s[0] as Suit;
@@ -283,6 +284,42 @@ describe('tam oyun simülasyonu', () => {
         if (variant !== 'esli') expect(rows[1].title).toBe('Barnahçı');
       }
     });
+  }
+});
+
+describe('puanlı oyun', () => {
+  for (const variant of ['gommeli', 'kozmaca', 'esli'] as Variant[]) {
+    for (const target of [75, 100, 120]) {
+      it(`${variant}: ${target} puana ilk ulaşan olunca oyun biter`, () => {
+        let finished = 0;
+        for (let seed = 1; seed <= 3; seed++) {
+          let m = createMatch(variant, Array.from({ length: VARIANTS[variant].players }, (_, i) => `O${i}`), 12, seededRng(seed), target);
+          const rng = seededRng(seed + 100);
+          while (!m.finished && m.results.length < 80) {
+            let h = m.hand;
+            const p = h.turn;
+            const a = botAction(h, p);
+            if (a.type === 'bid') h = placeBid(h, p, a.bid);
+            else if (a.type === 'bury') h = bury(h, p, a.cards);
+            else if (a.type === 'trump') h = chooseTrump(h, p, a.suit);
+            else h = playCard(h, p, a.card);
+            m = advance(m, h, rng);
+          }
+          if (!m.finished) {
+            // Koz Maça'da herkes batmaya devam ederse kimse hedefe ulaşamaz; oyun sürer.
+            expect(Math.max(...m.totals)).toBeLessThan(target);
+            continue;
+          }
+          finished++;
+          expect(Math.max(...m.totals)).toBeGreaterThanOrEqual(target);
+          // Bir önceki elin sonunda kimse hedefe ulaşmamıştı.
+          const before = m.totals.map((t, i) => t - m.results[m.results.length - 1].scores[i]);
+          expect(Math.max(...before)).toBeLessThan(target);
+          expect(standings(m)[0].total).toBe(Math.max(...m.totals));
+        }
+        expect(finished).toBeGreaterThan(0);
+      });
+    }
   }
 });
 

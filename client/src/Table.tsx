@@ -273,7 +273,7 @@ export function Table({ view, run, onLeave }: { view: RoomView; run: Run; onLeav
             {leaveAsk ? 'Çık?' : '‹'}
           </button>
           <span className="counter">
-            {Math.min(g.handNo + 1, view.handsTotal)}/{view.handsTotal}
+            {view.targetScore ? `${g.handNo + 1}. el · ${view.targetScore} puan` : `${Math.min(g.handNo + 1, view.handsTotal)}/${view.handsTotal}`}
           </span>
           <span className="room">Oda {view.code}</span>
         </div>
